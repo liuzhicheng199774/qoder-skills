@@ -1,0 +1,1227 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>《数字一鸣》工作台 · API 交互版</title>
+<style>
+:root{--bg:#111315;--pan:#181b1e;--fg:#e8eaed;--mut:#9aa0a6;--line:#2a2e33;--hi:#4a9eff;--ok:#3ddc84;--warn:#fbbc04;--red:#f28b82}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;display:flex;min-height:100vh}
+a{color:var(--hi);text-decoration:none}
+/* 左树 */
+#tree{width:230px;flex:0 0 230px;border-right:1px solid var(--line);padding:14px 0;position:sticky;top:0;height:100vh;overflow:auto;background:var(--pan)}
+#tree h1{font-size:15px;margin:0 16px 12px}
+#tree .ep{font-size:12px;color:var(--mut);margin:14px 16px 4px;letter-spacing:.05em}
+#tree a.n{display:block;padding:6px 16px;color:var(--fg);font-size:13px;border-left:3px solid transparent}
+#tree a.n:hover{background:#20242a}
+#tree a.n.on{border-left-color:var(--hi);background:#1c2531;color:var(--hi)}
+#tree .cnt{float:right;font-size:11px;color:var(--mut)}
+/* 右栏 */
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+#stages{position:sticky;top:0;z-index:9;background:rgba(17,19,21,.96);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#stages .sg{font-size:12px;border:1px solid var(--line);border-radius:14px;padding:3px 11px;color:var(--mut);white-space:nowrap}
+#stages .sg b{color:var(--fg);font-weight:600}
+#stages .sg.done{border-color:#2b5b3f;color:var(--ok)}
+#stages .sg.miss{border-color:#5b3a2b;color:var(--warn)}
+#stages .sg.link{cursor:pointer}
+#stages .sg.link:hover{border-color:var(--hi);color:var(--fg)}
+#bar{margin-left:auto;display:flex;gap:10px;align-items:center}
+#dot{width:9px;height:9px;border-radius:50%;background:#555;display:inline-block}
+#dot.ok{background:var(--ok)} #dot.err{background:var(--red)}
+button{background:var(--hi);color:#fff;border:0;border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer}
+button.gh{background:transparent;color:var(--mut);border:1px solid var(--line)}
+button.ok{background:#1e7e46}
+button:disabled{opacity:.4;cursor:not-allowed}
+#view{padding:18px 22px 80px;max-width:1280px}
+#msg{position:fixed;right:18px;bottom:18px;max-width:420px;background:#232a31;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:13px;display:none;z-index:20;white-space:pre-wrap}
+#msg.err{border-color:var(--red)}
+/* 定妆卡 */
+#skipbar{background:#1c2531;border:1px solid #2c3e55;border-radius:8px;padding:8px 14px;font-size:13px;margin-bottom:16px}
+.asset{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+.asset h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;border-radius:4px;padding:2px 7px;background:#2c3338;color:var(--mut)}
+.tag.char{background:#243b53;color:#8ec7ff}.tag.scene{background:#1e3a2c;color:#8fe3b0}.tag.prop{background:#4a3a1e;color:#f0c674}
+.badge{font-size:11px;border-radius:10px;padding:2px 9px;margin-left:auto}
+.badge.lock{background:#1e3a2c;color:var(--ok)} .badge.wait{background:#3a2e1e;color:var(--warn)}
+.rev{font-size:11px;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:10px}
+figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#15181b}
+figure.sel{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
+figure img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;background:#000}
+figcaption{padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut)}
+figcaption label{color:var(--fg);cursor:pointer}
+.why{font-size:12px;color:var(--warn);padding:0 10px 8px}
+figure.bad{border-color:#5b3a2b}
+figure.bad img{opacity:.45;filter:grayscale(.7)}
+.badtag{font-size:11px;border-radius:4px;padding:1px 6px;background:#3a2e1e;color:var(--red)}
+.scoretag{font-size:11px;border-radius:4px;padding:1px 6px;background:#1e3a2c;color:var(--ok);font-weight:600}
+/* 血统分组（R3.7 · EP2 重审） */
+.famhead{display:flex;gap:10px;align-items:baseline;margin:26px 0 12px;padding:8px 12px;background:#182029;border:1px solid #2c3e55;border-left:3px solid var(--hi);border-radius:8px;font-size:15px;font-weight:600;position:sticky;top:6px;z-index:5}
+.famhead .fnote{font-size:12px;color:var(--mut);font-weight:400}
+.derivline{font-size:12px;color:var(--mut);margin:2px 0 8px}
+.pchip{display:inline-block;font-size:11px;border:1px solid #2c3e55;border-radius:12px;padding:2px 9px;background:#1c2531;color:#8ec7ff;cursor:pointer;margin:0 6px 2px 0}
+.pchip:hover{border-color:var(--hi)}
+.basetag{font-size:11px;border-radius:4px;padding:1px 6px;background:#243b53;color:#8ec7ff}
+.basestrip{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.basestrip figure{width:190px;border-color:#243b53;cursor:pointer}
+.basestrip figure:hover{box-shadow:0 0 0 1px var(--hi)}
+.basestrip figcaption{padding:5px 8px;font-size:11px}
+@keyframes flash{0%,60%{box-shadow:0 0 0 2px var(--hi)}100%{box-shadow:none}}
+.asset.flash{animation:flash 1.2s ease-out 2}
+/* 灯箱 */
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#lb.on{display:flex}
+#lb img{max-width:92vw;max-height:78vh;object-fit:contain;border-radius:6px}
+#lbmeta{color:var(--fg);font-size:13px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+#lbbar{display:flex;gap:10px;align-items:center}
+#lb .nav{font-size:20px;padding:8px 18px}
+#lb .x{position:absolute;top:14px;right:22px;font-size:22px;background:transparent;color:var(--mut);border:0}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.ctrl input.note{flex:1;min-width:220px;background:#15181b;border:1px solid var(--line);border-radius:6px;color:var(--fg);padding:6px 10px;font-size:13px}
+/* 历史抽屉 */
+.hist{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;font-size:12px;display:none}
+.hist.open{display:block}
+.hist table{border-collapse:collapse;width:100%}
+.hist th,.hist td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top;color:var(--mut)}
+.hist td.u{color:var(--fg)}
+.hist code{color:#8ec7ff;word-break:break-all}
+/* 表格视图 */
+table.data{border-collapse:collapse;width:100%;font-size:13px}
+table.data th,table.data td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left}
+table.data th{color:var(--mut);font-weight:600}
+.p-pass{color:var(--ok)}.p-fail{color:var(--red)}.p-wait{color:var(--warn)}
+h3.v{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:12px;margin:0 0 14px}
+/* 大纲结构化视图（R3.6） */
+.one{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.one h2{font-size:19px;margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.one h2 .ep{font-size:13px;color:var(--mut);font-weight:400}
+.one .facts{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}
+.one .facts b{color:var(--fg);font-weight:600}
+.acts{display:flex;gap:8px;margin:10px 0 0;flex-wrap:wrap}
+.acts span{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 9px;color:var(--mut)}
+.acts b{color:var(--fg)}
+.beat{display:grid;grid-template-columns:34px 1fr;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+.beat:first-of-type{border-top:0}
+.beat .no{font-size:12px;color:var(--mut);text-align:right;padding-top:2px}
+.beat h4{margin:0 0 4px;font-size:14px;font-weight:600}
+.chip{display:inline-block;font-size:11px;border-radius:4px;padding:1px 7px;margin:0 4px 4px 0;background:#2c3338;color:var(--mut)}
+.chip.t{background:#243b53;color:#8ec7ff}
+.chip.line{background:#1e3a2c;color:#8fe3b0}
+.chip.card{background:#4a3a1e;color:#f0c674}
+.quote{font-size:13px;color:var(--fg);border-left:2px solid var(--hi);padding-left:9px;margin:5px 0}
+.quote em{font-style:normal;color:var(--mut);font-size:11px;margin-right:6px}
+details.b{margin-top:4px}
+details.b summary{font-size:12px;color:var(--mut);cursor:pointer}
+details.b p{font-size:12.5px;color:#c8ccd0;margin:6px 0 0}
+/* 段表折叠（UI-R6，10-27）：对齐 libtv 的收敛形态——节点标题自带规格、默认收起、靠视图切换展开，不平铺一整屏 */
+.foldbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.foldbar button{background:transparent;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px}
+.foldbar button.on{border-color:var(--hi);color:var(--hi);background:#1c2531}
+.foldbar .sub{margin:0}
+details.scene{border:1px solid var(--line);border-radius:10px;margin:0 0 12px;background:#15181b}
+details.scene>summary{padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap;list-style:none}
+details.scene>summary::-webkit-details-marker,details.segfold>summary::-webkit-details-marker{display:none}
+details.scene>summary::before{content:'▸';color:var(--mut);font-size:12px}
+details.scene[open]>summary::before{content:'▾'}
+details.scene[open]>summary{border-bottom:1px solid var(--line)}
+details.scene .scenebody{padding:12px 14px}
+details.segfold{background:var(--pan);border:1px solid var(--line);border-radius:10px;margin:0;padding:0}
+details.segfold>summary{padding:10px 14px;cursor:pointer;display:flex;align-items:center;gap:8px;flex-wrap:wrap;list-style:none;font-size:15px;font-weight:600}
+details.segfold>summary::before{content:'▸';color:var(--mut);font-size:12px}
+details.segfold[open]>summary::before{content:'▾'}
+details.segfold[open]>summary{border-bottom:1px solid var(--line)}
+details.segfold .segbody{padding:4px 16px 14px}
+details.segfold.queue{border-color:#5b3a2b}
+details.segfold.queue>summary::after{content:'待你审';font-size:11px;font-weight:400;border-radius:10px;padding:1px 8px;background:#3a2e1e;color:var(--warn)}
+details.segfold.gapseg{border-color:#4a2330}
+details.segfold.gapseg>summary::after{content:'判定与成片不一致';font-size:11px;font-weight:400;border-radius:10px;padding:1px 8px;background:#2b1d1d;color:#f7768e}
+.acnote{font-size:12px;color:#c8ccd0;margin:6px 0 0;padding:6px 9px;background:#15181b;border:1px solid var(--line);border-radius:6px}
+.acnote code{color:#8ec7ff;word-break:break-all;font-size:11px}
+button.vbtn:disabled{opacity:.4;cursor:not-allowed}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.st{background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.st h4{margin:0 0 8px;font-size:14px}
+.st ul{margin:0 0 8px;padding-left:18px;font-size:12.5px;color:#c8ccd0}
+.mk{counter-reset:mk;list-style:none;margin:0;padding:0}
+.mk li{counter-increment:mk;border-bottom:1px dashed var(--line);padding:7px 0 7px 30px;position:relative;font-size:13px}
+.mk li::before{content:counter(mk);position:absolute;left:0;top:7px;width:20px;height:20px;border:1px solid var(--line);border-radius:4px;color:var(--mut);font-size:11px;display:flex;align-items:center;justify-content:center}
+.sec{margin:22px 0 6px;font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center}
+.sec small{font-size:11px;color:var(--mut);font-weight:400}
+.warn{background:#3a2e1e;border:1px solid #5b3a2b;color:var(--red);border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:12px;white-space:pre-wrap}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.two ul{margin:0;padding-left:18px;font-size:12.5px;color:#c8ccd0}
+</style></head><body>
+
+<nav id="tree">
+  <h1>《数字一鸣》工作台</h1>
+  <div class="ep">集 1（已交付 v1）</div>
+  <a class="n" href="#/dossier?ep=1">定妆资产<span class="cnt" id="c-ep1"></span></a>
+  <div class="ep">集 2（准备中）</div>
+  <a class="n" href="#/dossier?ep=2">定妆资产<span class="cnt" id="c-ep2"></span></a>
+  <a class="n" href="#/segments?ep=2">段表 · 验片台</a>
+  <a class="n" href="#/outline?ep=2">大纲</a>
+  <div class="ep">集 3（S1 出图待审 · S5 场B/场C 工作流就绪）</div>
+  <a class="n" href="#/dossier?ep=3">定妆资产 · S08/Z03<span class="cnt" id="c-ep3"></span></a>
+  <a class="n" href="#/segments?ep=3">段表 · 验片台（15 段）</a>
+  <a class="n" href="#/outline?ep=3">大纲 v2 · 送审</a>
+  <div class="ep">全局</div>
+  <a class="n" href="#/runs">一采 runs · 三账<span class="cnt" id="c-runs"></span></a>
+  <a class="n" href="#/story">剧情台账<span class="cnt" id="c-story"></span></a>
+  <a class="n" href="#/voices">音色 voices</a>
+  <div class="ep">规则</div>
+  <div style="padding:6px 16px;font-size:12px;color:var(--mut)">所有勾选即点即存（POST 本机服务），<b style="color:var(--ok)">无导出文件</b>。锁账：换选=自动解锁+rev+1；锁定后批量出图自动跳过（铁律15）。</div>
+</nav>
+
+<div id="main">
+  <div id="stages"></div>
+  <div id="view">载入中…</div>
+</div>
+<div id="msg"></div>
+<div id="lb">
+  <button class="x" id="lbx">✕ Esc</button>
+  <img id="lbimg" alt="">
+  <div id="lbmeta"></div>
+  <div id="lbbar">
+    <button class="gh nav" id="lbp">←</button>
+    <button class="cfm2 ok" id="lbc">定妆用这张</button>
+    <a id="lbo" href="#" target="_blank" style="font-size:13px">原图↗</a>
+    <button class="gh nav" id="lbn">→</button>
+  </div>
+</div>
+
+<script>
+const B = '';   // 同源：页面必须由 http://127.0.0.1:43117 打开
+const WB_VER = 'r3.22';   // 改本文件必须同步 bump：旧标签页靠它对账自动重载（10-26 修"点了提示词没跳转"）
+const EPS = ['ep1', 'ep2', 'ep3'];   // 已开工的集（EP3 起加；服务端 EPS=[1,2,3] 与本表一一对应，两边不一致=页面拿到 undefined 静默空展）
+let S = null;           // /api/state
+let MAN = {};           // 完整 manifest（静态 GET），键=EPS 里的 ep 名
+let EP2_USED = null;                // 截至 EP2 段表引用到的资产键（null=段表没拉到，退回全展示）
+let VER = {};           // shots/asset_verdicts.json：agent 验片判定（废|原因 / 过）
+const UST = { showAll:{}, reviewAll:{ 1:false, 2:true }, rrDraft:{} };  // 每资产"全部候选"展开状态（内存级）；EP2 再审模式默认开（10-26 重审批）。注意键=数字 ep，不是 'ep2'。rrDraft=重抽说明的未存草稿（10-29：存盘后重渲染会把手打的字冲掉，用户那条说明就是这么丢的）
+const IMGS = {};        // 每资产候选图数组（灯箱翻页用）
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = sel => document.querySelector(sel);
+// 验片台徽标（#184）：全局一份，段卡渲染和"判定成功后就地改徽标"共用，免得两处颜色口径漂移
+const vBadgeHTML = st => st === 'passed'
+  ? '<span class="vbadge badge lock" style="background:#1d2b1d;color:#9ece6a;border:1px solid #9ece6a">已通过</span>'
+  : st === 'rejected'
+    ? '<span class="vbadge badge" style="background:#2b1d1d;color:#f7768e;border:1px solid #f7768e">已驳回</span>'
+    : '<span class="vbadge badge wait">待审</span>';
+
+function toast(text, isErr) {
+  const m = $('#msg'); m.textContent = text; m.className = isErr ? 'err' : ''; m.style.display = 'block';
+  m._t && clearTimeout(m._t); m._t = setTimeout(() => m.style.display = 'none', isErr ? 8000 : 2500);
+  $('#dot').className = isErr ? 'err' : 'ok';
+  setTimeout(() => { $('#dot').className = ''; }, 2500);
+}
+
+async function loadState() {
+  S = await (await fetch(B + '/api/state')).json();
+  try { VER = await (await fetch(B + '/shots/asset_verdicts.json')).json(); }
+  catch { VER = {}; }
+  for (const ep of EPS) {
+    try { MAN[ep] = await (await fetch(B + `/assets/${ep}_manifest.json`)).json(); }
+    catch { MAN[ep] = { assets: {} }; }
+    if (!MAN[ep] || !MAN[ep].assets) MAN[ep] = { assets: {} };
+  }
+  // 段表引用集：从 EP2.json 正则收集 assets/ep2/<KEY>/<idx>.png 的 KEY（=截至EP2真正用得到的资产）
+  try {
+    const t = await (await fetch(B + '/shots/EP2.json', { cache: 'no-store' })).text();
+    EP2_USED = new Set();
+    for (const m of t.matchAll(/assets\/ep2\/([A-Za-z0-9]+)\/\d+\.png/g)) EP2_USED.add(m[1]);
+    if (!EP2_USED.size) EP2_USED = null;
+  } catch { EP2_USED = null; }
+}
+
+// POST /decision —— 只提交动过的键（服务端合并语义），reroll 永远整页发
+async function postDecision(o) {
+  const r = await fetch(B + '/decision', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(o) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  S.decisions = j;   // 服务端回全量，直接吸收
+  return j;
+}
+
+function tagClass(kind) { return kind === '角色五视图' || kind === '角色派生' ? 'char' : /场景|空镜/.test(kind || '') ? 'scene' : /道具/.test(kind || '') ? 'prop' : ''; }
+
+// ———— 定妆视图（R3 · R3.7 血统分组）————
+// 派生边=manifest images[].refs（以该资产最新一批接线为准）；分组表=EP2_FAMS（空间/主体血统的唯一事实源，开 EP3 时照抄加表）
+const EP2_FAMS = [
+  { name:'🏛 大堂系 · 场B', note:'底图链：S07 空镜 → T07 照片墙×闸机空间关系统一图 → A01B 何薇前台（双源=EP1·A01+T07/5）；Z02 站位图已判废删盘（独立 t2i 与母版不同房间）', keys:['S07','T07','A01B','Z02'] },
+  { name:'💻 工位区系 · 场A', note:'底图 S01B（T05/T06/T03 同室派生已判可用但段表未引用=暂隐藏，开镜即回显）；Z01 站位图已判废删盘', keys:['S01B','T05','T06','T03','Z01'] },
+  { name:'🧍 人物派生系', note:'底图=EP1 定妆确认版：T01/T02 姿势卡（EP1·A02），T04（EP1·A02 × EP1·S05 照片墙）；段表未引用=暂隐藏', keys:['T01','T02','T04'] },
+  { name:'🔧 道具系', note:'P03 工牌挂绳在用；P01=i2i（底图=A02 眼镜裁片，段表未引用=暂隐藏）；P02–P09 同', keys:['P01','P02','P03','P05','P06','P07','P08','P09'] },
+];
+function parentsOf(ep, k) {
+  const imgs = ((MAN['ep' + ep].assets || {})[k] || {}).images || [];
+  const last = [...imgs].reverse().find(i => i.refs || i.ref);
+  const s = last ? String(last.refs || last.ref) : '';
+  return s.split(',').map(x => x.trim()).filter(Boolean).map(f => {
+    const m = f.match(/^assets\/(ep[123])\/([A-Za-z0-9]+)\/(\d+)\.png$/);
+    return m ? { ep: +m[1].slice(2), key: m[2], idx: +m[3], file: f } : { ep: 0, key: null, idx: null, file: f };
+  });
+}
+const parentLabel = p => p.key ? (p.ep !== CUREP ? 'EP' + p.ep + '·' : '') + p.key + ' #' + p.idx : p.file.split('/').pop();
+const parentImg = p => ({ file: p.file, idx: null, round: null, seed: null, parent: true, label: parentLabel(p) });
+
+function renderDossier(ep) {
+  CUREP = ep;
+  const man = MAN['ep' + ep];
+  const dec = S.decisions;
+  const keys = Object.keys(man.assets);
+  $('#c-ep' + ep).textContent = keys.length + ' 项';
+  const lockedN = keys.filter(k => dec.locked && dec.locked[k]).length;
+  let html = `<div id="skipbar">🔒 铁律15 预览：批量出图将<b>跳过 ${lockedN} 个已锁定资产</b>（共 ${keys.length} 项，待定 ${keys.length - lockedN}）。换选定妆号会自动解锁并 rev+1。` +
+    ` <label style="margin-left:14px;cursor:pointer"><input type="checkbox" id="revall" ${UST.reviewAll[ep] ? 'checked' : ''}> 👀 再审模式（过候选全展开、已定妆不收起；废图仍收起）</label>` +
+    ` <button class="gh" id="upbtn" style="margin-left:14px">📷 上传参考图</button><input type="file" id="upfile" accept="image/png,image/jpeg,image/webp" multiple hidden><span id="upmsg"></span></div>` +
+    `<div id="upstrip" class="sub" style="margin:6px 0 10px"></div>`;
+  // 谁引用了 k（底图卡上的 ⤵ 派生账）
+  const childrenOf = k => keys.filter(k2 => parentsOf(ep, k2).some(p => p.key === k && p.ep === ep));
+  const sec = k => {
+    const a = man.assets[k];
+    const cur = dec.confirm ? dec.confirm[k] : undefined;
+    const lk = dec.locked && dec.locked[k];
+    const rv = (dec.rev && dec.rev[k]) || 1;
+    const rr = dec.reroll && (k in dec.reroll);
+    const pars = parentsOf(ep, k);
+    const kids = childrenOf(k);
+    let h = `<section class="asset" data-key="${k}" id="sec_${k}">
+  <h2><span class="tag ${tagClass(a.kind)}">${esc(a.kind || '?')}</span> ${k} ${esc(a.cn)}
+    <span class="rev">rev${rv}</span>
+    ${kids.length ? `<span class="basetag">底图 · 被派生 ${kids.length} 项</span>` : ''}
+    <span class="badge ${lk ? 'lock' : 'wait'}">${lk ? '🔒 已锁定' : (cur ? '已定妆·未锁' : '待定')}</span></h2>`;
+    if (pars.length) h += `<div class="derivline">⤷ 派生自底图：${pars.map(p => `<span class="pchip" data-file="${esc(p.file)}" data-ep="${p.ep}" data-key="${p.key || ''}" data-idx="${p.idx ?? ''}">${esc(parentLabel(p))} ↗</span>`).join('')}（翻页表已把底图排在第 1 张，灯箱 ←/→ 直接对比同源度）</div>`;
+    if (kids.length) h += `<div class="derivline">⤵ 本资产派生出：${kids.map(k2 => `<span class="pchip" data-jump="${k2}">${k2} ↘</span>`).join('')}</div>`;
+    if (!a.images || !a.images.length) {
+      h += `<div class="sub" style="margin:8px 0 0">还没有候选图（等 GPU 批次）</div></section>`; return h;
+    }
+    const vd = VER[k] || {};
+    const P = pars.length;
+    IMGS[k] = pars.map(parentImg).concat(a.images);   // 灯箱翻页表 = [底图…, 候选…]
+    const isBad = im => !im.parent && /^废/.test(String(vd[im.idx] || ''));
+    const reason = im => String(vd[im.idx] || '').replace(/^废\|?/, '');
+    const scoreOf = im => { const p = String(vd[im.idx] || '').split('|'); return p[0] === '过' && p[1] ? p[1] : ''; };
+    const showAll = !!UST.showAll[k];
+    const revAll = !!UST.reviewAll[ep];
+    // 底图缩略条：派生卡内直接看到父图（点开=灯箱从底图起翻）
+    if (P) h += `<div class="basestrip">${pars.map((p, pi) => `<figure class="base" data-key="${k}" data-i="${pi}">
+  <a href="/${esc(p.file)}" target="_blank" onclick="return lbOpen('${k}',${pi},event)"><img src="${TH(p.file)}"${THB} loading="lazy" alt="底图"></a>
+  <figcaption><span class="basetag">底图</span> ${esc(parentLabel(p))}</figcaption></figure>`).join('')}</div>`;
+    let hidden = 0;
+    h += `<div class="grid">`;
+    for (let i = 0; i < a.images.length; i++) {
+      const im = a.images[i];
+      const sel = cur !== undefined && cur === im.idx;
+      const bad = isBad(im);
+      let show = true;
+      if (!showAll && !sel) {
+        if (bad) show = false;
+        else if (cur !== undefined && !revAll) show = false;   // 定妆后默认只展示定妆照（再审模式例外）
+      }
+      if (!show) { hidden++; continue; }
+      h += `<figure class="${sel ? 'sel' : ''} ${bad ? 'bad' : ''}" data-key="${k}" data-idx="${im.idx}" data-i="${i + P}">
+  <a href="/${esc(im.file.replace(/^[/\\]*assets/, 'assets'))}" target="_blank" onclick="return lbOpen('${k}',${i + P},event)"><img src="${TH(im.file)}"${THB} loading="lazy" alt="${k}-${im.idx}"></a>
+  <figcaption><label><input type="radio" name="sel_${k}" value="${im.idx}" ${sel ? 'checked' : ''}> ${sel ? '✅ 当前定妆' : '定妆用这张'}</label>
+    ${bad ? `<span class="badtag">废</span>` : (scoreOf(im) ? `<span class="scoretag">${esc(scoreOf(im))}/10</span>` : '')}
+    <span>第${im.round ?? im.idx}轮 · seed ${im.seed ?? '?'}${im.w ? ' · ' + im.w + 'x' + im.h : ''}</span></figcaption>
+  ${bad ? `<div class="why">验片判废：${esc(reason(im))}</div>` : (String(vd[im.idx] || '').split('|')[2] ? `<div class="why" style="color:var(--ok)">点评：${esc(String(vd[im.idx]).split('|')[2])}</div>` : (im.note ? `<div class="why">自检：${esc(im.note)}</div>` : ''))}
+</figure>`;
+    }
+    h += `</div>
+${hidden && !showAll ? `<div class="sub" style="margin:6px 0 0">已收起 ${hidden} 张（定妆折叠 + 判废），点下方「全部候选」展开</div>` : ''}
+<div class="ctrl">
+  <button class="cfm" data-key="${k}">💾 确认所选</button>
+  <button class="gh lck" data-key="${k}" ${cur === undefined ? 'disabled' : ''}>${lk ? '🔓 解锁' : '🔒 锁定'}</button>
+  <label style="font-size:13px"><input type="checkbox" class="rrk" data-key="${k}" ${(rr || UST.rrDraft[k]) ? 'checked' : ''}> 重抽</label>
+  <input class="note rrt" data-key="${k}" placeholder="重抽要改哪里？（填了字就计入清单）" value="${esc(rr ? (dec.reroll[k] === true ? '' : dec.reroll[k] || '') : (UST.rrDraft[k] || ''))}">
+  <button class="gh rrsave" data-key="${k}">存重抽清单</button>
+  <button class="gh showallb" data-key="${k}">🗂 ${showAll ? '收起（只留定妆照/可用图）' : ('全部候选(' + a.images.length + (a.images.filter(isBad).length ? '·含废' + a.images.filter(isBad).length : '') + ')')}</button>
+  <button class="gh histb" data-key="${k}">历史版本({{N}})</button>
+</div>
+<div class="hist" id="hist_${k}"><table><tr><th>轮</th><th>seed</th><th>时间(本地)</th><th>提示词源</th><th class="u">自检说明</th><th></th></tr>
+${(a.images || []).map(im => `<tr><td>#${im.idx}</td><td><code>${im.seed ?? '?'}</code></td><td>${im.ts ? new Date(im.ts).toLocaleString('zh-CN') : '?'}</td><td>${esc(im.prompt_src || '')}</td><td class="u">${esc(im.note || '')}</td><td>${(cur !== undefined && cur === im.idx) ? '← 当前' : (im.idx ? `<button class="gh pickback" data-key="${k}" data-idx="${im.idx}">换回这版</button>` : '')}</td></tr>`).join('')}
+</table></div>`;
+    h += `</section>`; return h;
+  };
+  if (ep === 2) {
+    // 展示集 = 段表引用到的键 + 其 ep2 底图（parentsOf 补，如 A01B→T07）；EP2_USED=null(段表没拉到) 时退回全展示
+    const useSet = EP2_USED ? new Set(EP2_USED) : null;
+    if (useSet) { for (const k0 of [...useSet]) for (const p of parentsOf(2, k0)) if (p.key && p.ep === 2) useSet.add(p.key); }
+    const shown = new Set();
+    for (const fam of EP2_FAMS) {
+      const ks = fam.keys.filter(k => man.assets[k] && !shown.has(k) && (!useSet || useSet.has(k)));
+      ks.forEach(k => shown.add(k));
+      if (!ks.length) continue;
+      const waitN = ks.filter(k => !(dec.locked && dec.locked[k])).length;
+      html += `<div class="famhead">${fam.name}<span class="fnote">${fam.note} · 待定 ${waitN}/${ks.length}</span></div>`;
+      for (const k of ks) html += sec(k);
+    }
+    const rest = keys.filter(k => !shown.has(k) && (!useSet || useSet.has(k)));
+    if (rest.length) { html += `<div class="famhead">📦 其他<span class="fnote">未归入血统表</span></div>`; for (const k of rest) html += sec(k); }
+    if (useSet) {
+      const hid = keys.filter(k => !useSet.has(k));
+      if (hid.length) html += `<div class="sub" style="margin-top:10px">🙈 已隐藏 ${hid.length} 项截至 EP2 段表用不到的资产（${hid.join('、')}），判废图已删盘；段表开始引用即自动回显，定妆决定.json 未动。</div>`;
+      $('#c-ep2').textContent = useSet.size + ' 项在用 / 共 ' + keys.length;
+    }
+  } else {
+    for (const k of keys) html += sec(k);
+  }
+  html = html.replace(/\{\{N\}\}/g, '');   // 计数在按钮文本里不必要，去掉占位
+  $('#view').innerHTML = html || '<div class="sub">该集还没有资产</div>';
+  bindDossier(ep);
+}
+
+function bindDossier(ep) {
+  const dec = S.decisions;
+  $('#view').querySelectorAll('button.cfm').forEach(btn => btn.onclick = async () => {
+    const k = btn.dataset.key;
+    const picked = $(`input[name=sel_${k}]:checked`);
+    if (!picked) return toast('先在上面点选一张「定妆用这张」', true);
+    try {
+      await postDecision({ confirm: { [k]: Number(picked.value) } });
+      toast(`✓ ${k} 定妆=第 ${picked.value} 张（已写回 定妆决定.json${dec.locked && dec.locked[k] ? '，已锁定→本次自动解锁 rev+1' : ''}）`);
+      renderStages(); renderDossier(ep);
+    } catch (e) { toast('✗ ' + e.message, true); }
+  });
+  $('#view').querySelectorAll('button.lck').forEach(btn => btn.onclick = async () => {
+    const k = btn.dataset.key;
+    const lk = S.decisions.locked && S.decisions.locked[k];
+    try {
+      await postDecision({ confirm: {}, lock: { [k]: !lk } });
+      toast(lk ? `✓ ${k} 已解锁（rev+1，批量不再跳过）` : `✓ ${k} 已锁定（批量出图将跳过）`);
+      renderStages(); renderDossier(ep);
+    } catch (e) { toast('✗ ' + e.message, true); }
+  });
+  $('#view').querySelectorAll('input.rrt').forEach(inp => inp.oninput = () => {
+    // 草稿留在内存：以前点「存重抽清单」触发重渲染，没勾上的那行手打字会被模板冲成空（10-29 用户那条重抽说明就是这么丢的）
+    const v = (inp.value || '').trim();
+    if (v) UST.rrDraft[inp.dataset.key] = inp.value; else delete UST.rrDraft[inp.dataset.key];
+  });
+  $('#view').querySelectorAll('button.rrsave').forEach(btn => btn.onclick = async () => {
+    const k = btn.dataset.key;
+    const ck = $(`input.rrk[data-key=${k}]`);
+    const note = ($(`input.rrt[data-key=${k}]`).value || '').trim();
+    // 填了字就算挂重抽，不必再单独去勾那个框（旧规矩"勾了才计入"让说明静默丢失）
+    if (note) ck.checked = true;
+    const map = { ...(S.decisions.reroll || {}) };
+    if (ck.checked) map[k] = note; else delete map[k];
+    try {
+      await postDecision({ confirm: {}, reroll: map });
+      delete UST.rrDraft[k];
+      toast(note ? `✓ ${k} 已进重抽清单：${note}` : `✓ 重抽清单已存：${Object.keys(map).join(', ') || '（空）'}`);
+      renderDossier(ep);
+    } catch (e) { toast('✗ ' + e.message, true); }
+  });
+  $('#view').querySelectorAll('button.showallb').forEach(btn => btn.onclick = () => {
+    UST.showAll[btn.dataset.key] = !UST.showAll[btn.dataset.key];
+    renderDossier(ep);
+  });
+  $('#view').querySelectorAll('button.histb').forEach(btn => btn.onclick = () => {
+    $(`#hist_${btn.dataset.key}`).classList.toggle('open');
+  });
+  $('#view').querySelectorAll('button.pickback').forEach(btn => btn.onclick = () => {
+    const r = $(`input[name=sel_${btn.dataset.key}][value=${btn.dataset.idx}]`);
+    if (r) { r.checked = true; r.closest('figure').scrollIntoView({ behavior:'smooth', block:'center' }); }
+  });
+  // R3.7：再审模式开关 + 派生 chip（同集=跳到父卡闪一下；跨集/外部参考=灯箱看底图）
+  const ra = $('#revall');
+  if (ra) ra.onchange = () => { UST.reviewAll[ep] = ra.checked; renderDossier(ep); };
+  // UI-R10（10-29 用户令"工作台支持上传图片"）：选文件→dataURL POST /api/upload→服务端按魔数收进 参考/upload/，
+  // 回显的是**项目内相对路径**——他把参考图丢进来我就能按路径读，不必再翻 QQ 缓存目录。
+  const ub = $('#upbtn'), uf = $('#upfile'), um = $('#upmsg');
+  if (ub && uf) {
+    ub.onclick = () => uf.click();
+    uf.onchange = async () => {
+      const files = [...uf.files].slice(0, 8);
+      if (!files.length) return;
+      um.textContent = '上传中…';
+      const done = [];
+      for (const f of files) {
+        const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+        let j; try { j = await (await fetch('/api/upload', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: f.name, data }) })).json(); }
+        catch (e) { j = { ok: false, error: String(e.message || e) }; }
+        done.push(j.ok ? j.path + '（' + (j.w || '?') + '×' + (j.h || '?') + '）' : esc(f.name) + ' ✗ ' + esc(j.error || '失败'));
+      }
+      um.innerHTML = done.join(' · ');
+      uf.value = '';
+      loadUploads();
+    };
+    loadUploads();
+  }
+  $('#view').querySelectorAll('.pchip').forEach(ch => ch.onclick = () => {
+    if (ch.dataset.jump) {
+      const t = $('#sec_' + ch.dataset.jump);
+      if (t) { t.scrollIntoView({ behavior:'smooth', block:'start' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+      return;
+    }
+    const p = { file: ch.dataset.file, ep: +ch.dataset.ep, key: ch.dataset.key || null, idx: ch.dataset.idx === '' ? null : +ch.dataset.idx };
+    const t = p.key && p.ep === ep ? $('#sec_' + p.key) : null;
+    if (t) { t.scrollIntoView({ behavior:'smooth', block:'start' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+    else { IMGS._lbref = [parentImg(p)]; LBU = { k:'_lbref', i:0 }; lbPaint(); $('#lb').classList.add('on'); }
+  });
+}
+
+// UI-R10（10-29）：上传回收面。服务端把 参考/upload/ 倒序列出，这里铺一条略缩带；
+// 灯箱复用段表那条通道（SEGLB['_up'] + segLbOpen），键名不撞；文件名就是给我读的路径。
+async function loadUploads() {
+  const st = $('#upstrip');
+  if (!st) return;
+  let j; try { j = await (await fetch('/api/uploads')).json(); } catch (e) { st.textContent = '上传清单读不到：' + esc(e.message || e); return; }
+  if (!j.ok) { st.textContent = '上传清单：' + esc(j.error || '失败'); return; }
+  const it = j.items || [];
+  if (!it.length) { st.innerHTML = '📁 <code>参考/upload/</code> 暂时为空——上传的参考图会落在这里，我按这个相对路径读。'; return; }
+  SEGLB['_up'] = it.map(f => ({ file: f.path, meta: (f.bytes / 1048576).toFixed(1) + 'MB' }));
+  st.innerHTML = '📁 <code>参考/upload/</code>（点开放大，←/→ 翻页；把下面的路径粘给我即可）：' +
+    `<div style="margin-top:4px">${it.slice(0, 12).map((f, i) =>
+      `<a href="/${esc(f.path)}" target="_blank" onclick="return segLbOpen('_up',${i},event)" title="${esc(f.name)}"><img src="/${esc(f.path)}" style="width:124px;height:78px;object-fit:cover;border-radius:6px;margin:2px 6px 2px 0;border:1px solid #3a3a3a" loading="lazy" alt=""></a>`).join('')}</div>` +
+    `<div class="sub" style="margin-top:2px">${it.map(f => esc(f.name)).slice(0, 6).join('　')} ${it.length > 6 ? '…' : ''}（共 ${it.length} 张）</div>`;
+}
+
+// ———— 灯箱：组内左右翻页 ————
+let LBU = null, CUREP = 2;
+// 10-26：参考图 4K 化（#96）后 129 张 2.4-3MB PNG 直接进网格，首屏全黑要等很久——
+// 网格 <img> 一律走 assets/thumbs/ 下的 960px JPEG（make_thumbs_ascii.ps1 生成，约 70KB/张）；
+// 灯箱与新标签页仍开原图。缩略缺档时 onerror 回落原图，不留黑洞。
+const TH = f => { const s = String(f || '').replace(/^[/\\]+/, ''); return /^assets\/.*\.png$/i.test(s) ? '/' + s.replace(/^assets\//, 'assets/thumbs/').replace(/\.png$/i, '.jpg') : '/' + s; };
+const THB = ' onerror="this.onerror=null;this.src=this.closest(\'a\').getAttribute(\'href\')"';
+const SEGLB = {};   // 段表参考图灯箱：key=段号，值为该段在盘 refs（10-26 缩略图放大）
+function segLbOpen(segKey, i, ev) {
+  if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) return true;
+  if (ev) ev.preventDefault();
+  LBU = { k: segKey, i, seg: true }; lbPaint(); $('#lb').classList.add('on'); return false;
+}
+function lbOpen(k, i, ev) {
+  if (ev && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) return true;   // 按住修饰键=仍走新标签打开原图
+  if (ev) ev.preventDefault();
+  LBU = { k, i }; lbPaint(); $('#lb').classList.add('on'); return false;
+}
+function lbPaint() {
+  const { k, i } = LBU;
+  if (LBU.seg) {
+    const list = SEGLB[k] || [], im = list[i]; if (!im) return;
+    $('#lbimg').src = '/' + im.file;
+    $('#lbmeta').innerHTML = `${esc(k)} 参考图 · ${esc(im.meta)} · ${i + 1}/${list.length}`;
+    $('#lbo').href = '/' + im.file;
+    $('#lbc').style.display = 'none';
+    return;
+  }
+  const list = IMGS[k], im = list[i];
+  $('#lbimg').src = '/' + im.file;
+  $('#lbo').href = '/' + im.file.replace(/^[/\\]*assets/, 'assets');
+  if (im.parent) {   // 翻页表第 1 张=底图（父）：只看不定妆
+    $('#lbmeta').innerHTML = `🧬 底图（父） · ${esc(im.label || '')} · ${i + 1}/${list.length} <span class="sub">→ 下一张起是本资产的派生候选，左右翻对比同源度</span>`;
+    $('#lbc').style.display = 'none';
+    return;
+  }
+  const vd = VER[k] || {}, v = String(vd[im.idx] || '');
+  const vp = v.split('|');
+  const assetCn = k => { for (const e of EPS) { const a = (MAN[e] || {}).assets || {}; if (a[k]) return a[k].cn || ''; } return ''; };
+  $('#lbmeta').innerHTML = `${esc(k)} ${esc(assetCn(k))} · 第${im.round ?? im.idx}轮(#${im.idx}) · seed ${im.seed ?? '?'} · ${i + 1}/${list.length}` +
+    (v.startsWith('废') ? ` <span class="badtag">验片判废</span> ${esc(vp.slice(1).join('｜'))}` : vp[0] === '过' ? ` <span style="color:var(--ok)">验片过${vp[1] ? ' · 评分 <b>' + esc(vp[1]) + '/10</b>' : ''}${vp[2] ? ' · ' + esc(vp[2]) : ''}</span>` : '');
+  $('#lbc').style.display = '';
+}
+function lbStep(d) { const list = LBU.seg ? (SEGLB[LBU.k] || []) : IMGS[LBU.k]; LBU.i = (LBU.i + d + list.length) % list.length; lbPaint(); }
+function lbClose() { $('#lb').classList.remove('on'); LBU = null; }
+$('#lbx').onclick = lbClose;
+$('#lbp').onclick = () => lbStep(-1);
+$('#lbn').onclick = () => lbStep(1);
+$('#lb').onclick = (ev) => { if (ev.target.id === 'lb') lbClose(); };
+$('#lbc').onclick = async () => {
+  const { k, i } = LBU, idx = IMGS[k][i].idx;
+  try {
+    await postDecision({ confirm: { [k]: idx } });
+    toast(`✓ ${k} 定妆=第 ${idx} 张（已写回）`);
+    renderStages(); renderDossier(CUREP); lbPaint();
+  } catch (e) { toast('✗ ' + e.message, true); }
+};
+addEventListener('keydown', (ev) => {
+  if (!LBU) return;
+  if (ev.key === 'Escape') lbClose();
+  else if (ev.key === 'ArrowLeft') lbStep(-1);
+  else if (ev.key === 'ArrowRight') lbStep(1);
+});
+
+// ———— runs 三账（只读，R4 再收口到段卡）————
+function renderRuns() {
+  const rows = (S.runs_brief || []).slice().reverse();
+  $('#view').innerHTML = `<h3 class="v">一采 runs · 三账（链深 / 验收状态 / 采信区间）</h3>
+<p class="sub">最近 ${rows.length} 次运行（新→旧）。qc 回填走 /api/qc（段表视图 R4 内嵌表单）。</p>
+<table class="data"><tr><th>时间</th><th>run</th><th>文件</th><th>chain</th><th>qc</th><th>采信区间</th><th>seed</th><th>段</th></tr>
+${rows.map(r => `<tr><td>${r.at ? new Date(r.at).toLocaleString('zh-CN') : '?'}</td><td>${esc(r.run_tag || '')}</td><td>${esc(r.file || '')}</td><td>${r.chain ?? '—'}</td>
+<td class="${r.qc_status === 'passed' ? 'p-pass' : r.qc_status === 'failed' || r.qc_status === '弃用' ? 'p-fail' : 'p-wait'}">${esc(r.qc_status || '待验')}</td>
+<td>${esc(r.accepted_ranges || '—')}</td><td><code>${r.seed ?? '?'}</code></td><td style="font-size:12px">${(r.segs || []).map(esc).join(' ')}</td></tr>`).join('')}
+</table>`;
+}
+
+// ———— 剧情台账 ————
+function renderStory() {
+  const es = (S.story && S.story.entries) || [];
+  $('#c-story').textContent = es.length + ' 条';
+  $('#view').innerHTML = `<h3 class="v">跨集剧情状态台账（只增不删）</h3>
+<p class="sub">追加走 POST /api/story；改状态请新增修订条目或写 valid_to。S2 拆段前置检查读这张表。</p>
+<form id="sf" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+  <input name="id" placeholder="id（如 st20）" required style="width:110px"><input name="subject" placeholder="主体（如 何薇）" required style="width:130px">
+  <input name="state" placeholder="状态（如 知道弟弟被优化真相）" required style="width:260px">
+  <input name="valid_from" placeholder="生效（如 EP2）" required style="width:110px"><input name="valid_to" placeholder="失效(可空)" style="width:100px">
+  <button>追加</button></form>
+<table class="data"><tr><th>id</th><th>主体</th><th>状态</th><th>自</th><th>至</th><th>观众已知</th><th>来源</th></tr>
+${es.map(e => `<tr><td>${esc(e.id)}</td><td>${esc(e.subject)}</td><td class="u">${esc(e.state)}</td><td>${esc(e.valid_from)}</td><td>${esc(e.valid_to || '—')}</td><td>${esc(e.audience_knows_from || '—')}</td><td>${esc(e.source || '')}</td></tr>`).join('')}
+</table>`;
+  $('#sf').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const f = Object.fromEntries(new FormData(ev.target).entries());
+    for (const x of ['valid_to', 'audience_knows_from']) if (!f[x]) delete f[x];
+    try { await fetch(B + '/api/story', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ entry: f }) })
+      .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; });
+      toast('✓ 已追加 ' + f.id); await loadState(); renderStory();
+    } catch (e) { toast('✗ ' + e.message, true); }
+  };
+}
+
+// ———— 音色 ————
+function renderVoices() {
+  const v = S.voices || {};
+  const rows = Object.entries(v.assets || v).filter(([, x]) => x && typeof x === 'object');
+  $('#view').innerHTML = `<h3 class="v">voices.json（角色↔音色唯一事实源，只读）</h3>
+<p class="sub">改音色请编辑 <a href="/shots/voices.json" target="_blank">shots/voices.json</a> 并重渲锚点（流程见管线 skill S4）。</p>
+<table class="data"><tr><th>键</th><th>内容摘要</th></tr>
+${rows.map(([k, x]) => `<tr><td>${esc(k)}</td><td style="font-size:12px;color:var(--mut)">${esc(JSON.stringify(x)).slice(0, 300)}</td></tr>`).join('') || '<tr><td colspan="2">（空）</td></tr>'}
+</table>`;
+}
+
+// ———— 大纲 ————
+// ———— 大纲：结构化提炼视图（R3.6，10-26）————
+// 唯一事实源仍是 EP<N>_大纲.md（无版本号=最新，历史快照在 archive/大纲/）；这里展的是 shots/build_outline.mjs 提炼出的 EP<N>_outline.json
+// （服务端在 md 更新后自动重提炼；提炼闸不过会红字报出，宁可报错也不展漂移的旧账）。
+async function renderOutline(ep) {
+  let o = null, err = '';
+  try { o = await (await fetch(B + '/api/outline?ep=' + ep)).json(); if (o.ok === false) err = o.error; }
+  catch (e) { err = e.message; }
+  if (!o) { $('#view').innerHTML = `<h3 class="v">EP${ep} 大纲</h3><div class="warn">重提炼失败：${esc(err)}</div>`; return; }
+  const H = o.header || {}, seg = (S.seg && S.seg['ep' + ep]) || {};
+  const beats = o.acts.flatMap(a => a.beats);
+  const chips = b => [...(b.tags || []).map(t => `<span class="chip t">${esc(t)}</span>`),
+    ...(b.shots || []).map(s => `<span class="chip ${s.kind === 'post' ? 'card' : 'line'}">${esc(s.key)}${s.kind === 'post' ? ' · 图层卡' : ' · ' + esc(s.seg || '')}</span>`)].join('');
+  const quotes = b => (b.quotes || []).filter(q => q.kind !== '引用').map(q =>
+    `<div class="quote"><em>${esc(q.kind)}</em>${esc(q.text)}</div>`).join('');
+  $('#view').innerHTML = `
+<div class="one">
+  <h2>《${esc(H.title)}》<span class="ep">${esc(H.ep || 'EP' + ep)} ${esc(H.subtitle || '')}</span>
+    <span class="chip">${esc(H.duration || '')}</span><span class="chip">${esc(H.date || '')}</span></h2>
+  <div class="facts">
+    <span>节拍 <b>${beats.length}</b></span><span>幕 <b>${o.acts.length}</b></span>
+    <span>段表 <b>${seg.segs ?? '—'}</b> 段 / <b>${seg.shots ?? '—'}</b> 镜</span>
+    <span>提示词已填 <b>${seg.filled ?? 0}</b>/${seg.segs ?? 0} 段</span>
+    <span>must_keep <b>${o.must_keep.length}</b> 条</span>
+    <span>画面内可读文字 <b>${o.text_ledger.filter(t => !/不出画|不拍可读/.test(t.form)).length}</b> 处</span>
+  </div>
+  <div class="acts">${o.acts.map(a => `<span><b>${esc(a.name)}</b> ${esc(a.span)} · ${a.beats.length} 拍</span>`).join('')}</div>
+  <div class="ctrl"><button class="gh" id="rebuild">⟳ 按 md 重提炼</button>
+    <a href="/EP${ep}_大纲.md" target="_blank" style="font-size:13px">编辑源文件（md）↗</a>
+    <a href="/shots/EP${ep}_outline.json" target="_blank" style="font-size:13px;color:var(--mut)">提炼产物 JSON↗</a></div>
+</div>
+${o._重提炼失败 ? `<div class="warn">⚠ md 与段表/账已漂移，下面展的是<b>上一次成功提炼</b>的账：${esc(o._重提炼失败)}</div>` : ''}
+${o.notes && o.notes.length ? `<p class="sub">${o.notes.map(esc).join(' ／ ')}</p>` : ''}
+${o.acts.map(a => `<div class="sec">${esc(a.name)}<small>${esc(a.span)} · ${a.beats.length} 拍</small></div>
+  ${a.beats.map(b => `<div class="beat"><div class="no">#${b.no}</div><div>
+    <h4>${esc(b.title)}</h4>${chips(b)}${quotes(b)}
+    ${b.body && b.body !== b.title ? `<details class="b"><summary>大纲原文（本拍）</summary><p>${esc(b.body)}</p></details>` : ''}
+  </div></div>`).join('')}`).join('')}
+<div class="sec">三场站位表<small>每场一张账 · 段表 scene 反向对账（站位场↔镜资产）</small></div>
+<div class="stgrid">${o.stations.map(s => `<div class="st"><h4>${esc(s.key)} · ${esc(s.name)}<span class="chip">${esc(s.meta)}</span></h4>
+  <ul>${s.bullets.map(b => `<li>${b.who ? '<b>' + esc(b.who) + '</b>：' : ''}${esc(b.what)}</li>`).join('')}</ul>
+  <div>${(s.shots || []).map(x => `<span class="chip ${x.kind === 'post' ? 'card' : 'line'}">${esc(x.key)}${x.seg ? ' · ' + esc(x.seg) : ''}</span>`).join('')}</div>
+  <div>${(s.assets || []).map(a => `<a class="chip t" href="#/dossier?ep=${ep}" title="去定妆视图">${esc(a)}</a>`).join('')}</div>
+</div>`).join('')}</div>
+${o.stNote ? `<p class="sub">${esc(o.stNote)}</p>` : ''}
+<div class="sec">每集 must_keep<small>验片逐条打勾，缺一条不交（A7）</small></div>
+<ol class="mk">${o.must_keep.map(m => `<li>${esc(m.text)}</li>`).join('')}</ol>
+<div class="sec">文字账<small>10-25 模型优先裁决的执行清单</small></div>
+<table class="data"><tr><th>文字</th><th>形态</th><th>理由</th></tr>
+${o.text_ledger.map(t => `<tr><td>${esc(t.text)}</td><td>${esc(t.form)}</td><td style="color:var(--mut);font-size:12px">${esc(t.why)}</td></tr>`).join('')}</table>
+<div class="sec">跨集事实账<small>story_state 对照（S2 前置检查）</small></div>
+<div class="two"><div><b style="font-size:13px">生效中 → 本集体现</b><ul>${o.state_in.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
+<div><b style="font-size:13px">本集交付后新登/升格（S8）</b><ul>${o.state_out.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div></div>
+<div class="sec">本集资产增量与闸</div>
+<ul style="font-size:12.5px;color:#c8ccd0">${o.assets_note.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+<details class="b" style="margin-top:18px"><summary>${ep - 1 > 1 ? 'EP1–EP' + (ep - 1) : 'EP1'} 经验 → EP${ep} 优化 对照账（${o.lessons.length} 条）</summary>
+<table class="data"><tr><th>#</th><th>${ep - 1 > 1 ? 'EP1–EP' + (ep - 1) : 'EP1'} 实测账</th><th>EP${ep} 对应优化</th></tr>
+${o.lessons.map(l => `<tr><td>${esc(l.n)}</td><td style="color:var(--mut);font-size:12px">${esc(l.ep1)}</td><td style="font-size:12px">${esc(l.ep2)}</td></tr>`).join('')}</table></details>
+${o.duration_note ? `<p class="sub">${esc(o.duration_note)}</p>` : ''}`;
+  $('#rebuild').onclick = async () => {
+    $('#rebuild').disabled = true;
+    try {
+      const r = await fetch(B + '/api/outline', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ep }) });
+      const j = await r.json(); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      toast('✓ 已按 md 重提炼'); renderOutline(ep); renderStages();
+    } catch (e) { toast('✗ 重提炼被闸拦下：' + e.message, true); }
+    finally { $('#rebuild').disabled = false; }
+  };
+}
+
+// ———— 段表结构化视图（只读；字段化行内编辑仍是 R4/#129）————
+// 唯一事实源 = shots/EP<N>.json（S2 拆段产物）。这里把 12 段/16 镜全量渲染成段卡：
+// 承接/时长/refs（文件存在=已在盘）/台词节奏账/director 与 rhythm 音效账/risk/human，post 卡单独成组。
+async function renderSegments(ep, seg, fold) {
+  // 判定 POST 与段_cn 写回都吃 CUREP，深链 #/segments?ep=3 必须在这里把它改掉，
+  // 否则会把 EP3 的判定写进 verdicts.json 的 ep2 桶（服务端只按 EP<N>.json 校验段键，SEG-6 两集都有 ⇒ 静默串桶）。
+  CUREP = ep;
+  let J = null, err = '';
+  try {
+    const r = await fetch(B + '/shots/EP' + ep + '.json', { cache: 'no-store' });
+    if (r.ok) J = await r.json(); else err = 'HTTP ' + r.status;
+  } catch (e) { err = e.message; }
+  if (!J) { $('#view').innerHTML = `<h3 class="v">EP${ep} 段表</h3><div class="warn">读 shots/EP${ep}.json 失败：${esc(err)}</div>`; return; }
+  const fps = J.fps || 24;
+  const S_ = (J.shots || []).filter(s => s.kind === 'post');
+  const segSum = J.segments.reduce((a, s) => a + s.dur, 0);
+  const postSum = S_.reduce((a, s) => a + (s.dur || 0), 0);
+  const dlgAll = J.segments.flatMap(s => s.dialogue || []);
+  // _说明 按【…账】切块折叠展示
+  const notes = [];
+  { const raw = String(J._说明 || ''); const parts = raw.split(/(?=【)/);
+    for (const p of parts) { const m = p.match(/^【(.+?)】([\s\S]*)/); if (m) notes.push({ t: m[1].trim(), body: m[2].trim() }); } }
+  const gk = [['style', '全局风格锁'], ['identity_lock', '长相唯一依据'], ['music_rule', '配乐进出账'],
+    ['sound_rule', '全局音效账（10-26 导演审新增）'], ['cut_rule', '切点出血规矩'], ['text_rule', '画面内文字三类'],
+    ['voice_rule', '画外音挂法'], ['submit_rule', '段=提交单位'], ['shoot_order', '拍摄顺序']];
+  const need = new Set();
+  for (const s of J.segments) for (const rf of (s.refs || [])) need.add(rf.file);
+  const exists = {};
+  await Promise.all([...need].map(async f => {
+    try { const r = await fetch(B + '/' + f, { method: 'HEAD', cache: 'no-store' }); exists[f] = r.ok; } catch { exists[f] = false; }
+  }));
+  const wordCount = t => (String(t).match(/[一-龥]|[A-Za-z0-9]+/g) || []).length;
+  // —— 验片台（UI-R5，10-27）：段卡里直接看这一段的「一采/二采」片并判定，判定 POST /api/verdict 落 shots/verdicts.json ——
+  // 数据来自两处：preview/ep<N>/manifest.json（agent 拉片器写的，没拉回来就没播放器）+ /api/verdict（盘上判定）。
+  // 注意：全局 MAN 是资产 manifest，这里这份是"拉回来的样片"清单，起名 PVM 免得遮蔽（同名遮蔽=以后改段卡必踩）
+  let PVM = {}, VD = {};
+  try { const r = await fetch(B + '/preview/ep' + ep + '/manifest.json', { cache: 'no-store' }); if (r.ok) PVM = await r.json(); } catch (e) { }
+  try { const r = await fetch(B + '/api/verdict', { cache: 'no-store' }); if (r.ok) VD = await r.json(); } catch (e) { }
+  // 承接图（UI-R8，10-28 用户令）：谁 pin 了谁以「在版那一发的载荷」为准（服务端读 preview 清单的 run_tag → runs.json 的 cont/nocont/段序），
+  // 段表 cont 字段那串散文只是设计意图，本集实际全被 --nocont 改成硬切，拿它级联会错打下游。
+  let CM = {};
+  try { const r = await fetch(B + '/api/continuity?ep=' + ep, { cache: 'no-store' }); if (r.ok) CM = (await r.json()).map || {}; } catch (e) { }
+  // 成片血统（UI-R9，10-28 用户令「段卡里把每段最终用的片子加上」）：唯一事实源 preview/ep<N>/delivery.json，
+  // 由 shots/build_delivery_ledger.mjs 生成（母本↔入片段 H.264 流 md5 坐实 + 成片按终轴窗裁出的逐段片）。
+  // 与上面 PVM 的区别必须钉牢：PVM=「拉回来的样片在版」，DEL=「成片里真正在用那一发」，两者可以不同（场A/场B 就是不同代）。
+  let DEL = {}, DELMETA = {}, DELHOOK = null;
+  try {
+    const r = await fetch(B + '/preview/ep' + ep + '/delivery.json', { cache: 'no-store' });
+    if (r.ok) { const j = await r.json(); DEL = j.segs || {}; DELMETA = j.film || {}; DELHOOK = j.hook || null; }
+  } catch (e) { }
+  const pinOf = k => (CM[k] || {}).prev || null;
+  const downstreamOf = k => (CM[k] || {}).downstream || [];   // 闭包由服务端 /api/continuity 算好，页面不再实现第二份
+  const VDEP = VD['ep' + ep] || {};
+  const STAGES = [['first_pass', '一采 864×480'], ['refine', '二采 1.0MP']];
+  const vBadge = st => st === 'passed'
+    ? '<span class="vbadge badge lock" style="background:#1d2b1d;color:#9ece6a;border:1px solid #9ece6a">已通过</span>'
+    : st === 'rejected'
+      ? '<span class="vbadge badge" style="background:#2b1d1d;color:#f7768e;border:1px solid #f7768e">已驳回</span>'
+      : '<span class="vbadge badge wait">待审</span>';
+  // agent 自验徽章（UI-R7）：这是"送审前置闸"的账，不是判定。用户那两把按钮只在 agent_check=passed 时才出现。
+  const acBadge = ac => !ac
+    ? '<span class="vbadge badge" style="background:#232a31;color:var(--mut);border:1px dashed #3a4048">agent 未验</span>'
+    : ac.status === 'passed'
+      ? '<span class="vbadge badge" style="background:#1c2531;color:#8ec7ff;border:1px solid #2c3e55">agent 已验</span>'
+      : ac.status === 'failed'
+        ? '<span class="vbadge badge" style="background:#2b1d1d;color:#f7768e;border:1px solid #f7768e">agent 判不过</span>'
+        : '<span class="vbadge badge wait">agent 验片中</span>';
+  const stageOf = (key, stage) => (VDEP[key] || {})[stage] || {};
+  // 这一段是否"进了你的审队列"：任一档 agent 验过且你还没点判定
+  const inQueue = key => STAGES.some(([st]) => { const v = stageOf(key, st); return (v.agent_check || {}).status === 'passed' && (!v.status || v.status === '待审'); });
+  const hasMedia = key => !!(PVM.segs || {})[key];
+  // 拉片器写的是 seg_file（seg_0002.mp4=作业内第 2 号段，0 基），没有 seg_index 字段——以前这里直接打 m.seg_index 出过 undefined
+  // 像素 SR 那批的文件名不带 seg_NNNN（export_dir 也不是作业目录），量不出号就整条不显示，不印 ?/undefined
+  const segIdxOf = m => {
+    const mm = String(m.seg_file || '').match(/seg_(\d+)/) || String(m.note || '').match(/段#(\d+)/);
+    if (mm) return String(Number(mm[1]));
+    return m.seg_index != null ? String(m.seg_index) : null;
+  };
+  const idxPart = m => { const v = segIdxOf(m); return v === null ? '' : ' · 段#' + esc(v); };
+  // —— 成片血统账（UI-R9）——————————————————————————————————————————
+  // delivery.json 的 status 五态→中文 chip。判定权在你，这里只报「成片里实际用的是哪一发」这一件事实。
+  const FILM_ST = {
+    in_film_as_approved: ['成片在用＝你点通过的那一发', '#9ece6a'],
+    in_film_from_approved_first_pass: ['成片在用·底子是你通过的一采（其后二采你没判过）', '#7aa2f7'],
+    approved_take_not_in_film: ['⚠ 你点通过的没进成片（成片用了另一发）', '#f7768e'],
+    in_film_not_verdicted: ['成片在用·这一发你没判过', '#e0af68'],
+    in_film_no_verdict: ['成片在用·段卡无判定', '#e0af68'],
+    not_in_film: ['本段未进成片', 'var(--mut)'],
+  };
+  const filmOf = k => DEL[k] || null;
+  const filmChip = k => {
+    const d = filmOf(k); if (!d) return '';
+    const [txt, col] = FILM_ST[d.status] || [d.status, 'var(--mut)'];
+    return `<span class="chip" style="color:${col};border:1px solid ${col};background:#15181b" title="终轴 ${d.film_start_frame ?? '—'}–${d.film_end_frame ?? '—'} 帧 · ${d.film_start_sec ?? '—'}–${d.film_end_sec ?? '—'}s · 在片 run_tag ${esc(d.in_film_run_tag || '')}">${esc(txt)}</span>`;
+  };
+  // 「判定与成片不一致」=这一段要你处理（要么认了这发，要么重做）：既进折叠计数也进默认展开
+  // 「要你处理」=你点通过的没进片 / 整段没进片。in_film_from_approved_first_pass 不算缺口（底子就是你通过那一发）
+  const gapSeg = s => { const d = filmOf(s.key); return !!d && (d.status === 'approved_take_not_in_film' || !d.in_film); };
+  const deliverBlock = s => {
+    const d = filmOf(s.key);
+    if (!d) return `<details class="b" open><summary>成片血统（这一段在成片里用的是哪一发）</summary><div class="sub" style="margin:4px 0">交付台账里没有这一段（delivery.json 未覆盖／本段属另一集／段名未登记）。</div></details>`;
+    if (!d.in_film) return `<details class="b" open style="border-color:#3a4048"><summary>成片血统（这一段在成片里用的是哪一发）</summary>
+      <div style="margin:6px 0;padding:8px 10px;border:1px dashed #3a4048;border-radius:8px;background:#15181b">
+        ${filmChip(s.key)}<div class="sub" style="margin:6px 0 0">${esc(d.reason || '')}</div></div></details>`;
+    const takes = (d.takes || []).map(t => `<tr>
+      <td style="font-size:12px">${t.in_film ? '<b style="color:#9ece6a">★ 成片在用</b>' : '<span style="color:var(--mut)">未采用</span>'}</td>
+      <td><code style="font-size:11.5px">${esc(t.run_tag)}</code></td>
+      <td style="font-size:12px">${t.mode === 'refine' ? '二采' : '一采'}</td>
+      <td style="font-size:12px">${esc(String(t.qc_status || '—'))}</td>
+      <td style="font-size:12px;color:var(--mut)">${esc(String(t.at || ''))}</td>
+      <td style="font-size:12px;color:var(--mut)">${esc(String(t.reason || '')).slice(0, 90)}</td></tr>`).join('');
+    const ap = Object.entries(d.approved || {}).map(([st, v]) =>
+      `<div class="sub" style="margin:2px 0;font-size:12px">${st === 'refine' ? '二采' : '一采'}档：你点的是 <b style="color:${v.status === 'passed' ? '#9ece6a' : v.status === 'rejected' ? '#f7768e' : 'var(--mut)'}">${esc(String(v.status || '待审'))}</b> · run_tag <code>${esc(v.run_tag || '—')}</code>${v.note ? ' · ' + esc(v.note) : ''}</div>`).join('');
+    const onStage = Object.entries(d.on_stage || {}).map(([st, v]) =>
+      `<div class="sub" style="margin:2px 0;font-size:12px">台面上在版（这一段卡下面播放器）＝${st === 'refine' ? '二采' : '一采'}档 <code>${esc(v.run_tag || '—')}</code></div>`).join('');
+    const warn = d.status === 'approved_take_not_in_film'
+      ? `<div style="margin:8px 0;padding:8px 10px;border:1px solid #f7768e;border-radius:8px;background:#2b1d1d">
+        <b style="color:#f7768e">你点通过的那一发没有进成片。</b>
+        <div class="sub" style="margin:4px 0 0">成片里这一发：<code>${esc(d.in_film_run_tag)}</code>（${esc(d.route)}）· 你通过的：<code>${esc((d.approved_not_in_film || []).join(' · '))}</code></div>
+        <div style="margin:4px 0 0;font-size:12.5px;color:#c8ccd0">要按你通过那一发重做=改拼片母本指向后重跑「SR→字幕→终混→mux」全链（定位表 v2 第〇节 8 步），代价账：1080 SR 约 60 GPU 分钟、其余 CPU 约 15 分钟。不改则维持现状（这一发也已逐字复验过）。</div></div>`
+      : d.status === 'in_film_from_approved_first_pass'
+        ? `<div class="sub" style="margin:6px 0;font-size:12.5px">说明：成片这一发是<b>二采</b>，它钉住的一采缓存＝你点过通过的那一发一采（<code>${esc(d.film_first_pass_lineage || '')}</code>）；二采本身没有你的判定记录。</div>`
+        : '';
+    return `<details class="b" open style="border-color:#2c3e55"><summary>成片血统（这一段在成片里用的是哪一发）·终轴 ${d.film_start_frame}–${d.film_end_frame} 帧 / ${(d.film_start_sec).toFixed(3)}–${(d.film_end_sec).toFixed(3)}s</summary>
+      <div style="margin:6px 0">${filmChip(s.key)} <span class="chip">${esc(d.scene)} 场</span> <span class="chip">${d.frames} 帧</span> <span class="chip" title="${esc(d.route)}">${esc(String(d.route).slice(0, 28))}${String(d.route).length > 28 ? '…' : ''}</span></div>
+      <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
+        <video src="/${esc(d.film_clip)}" controls preload="metadata" muted style="width:560px;max-width:100%;background:#000;border-radius:6px"></video>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${(d.film_thumbs || []).map((t, i) => `<a href="/${esc(t)}" target="_blank"><img src="/${esc(t)}" loading="lazy" style="height:62px;border-radius:4px;border:1px solid #2c3e55" title="成片这一段的第 ${i + 1} 张=10%/50%/90% 处（1920×1080 带字幕终混）"></a>`).join('')}</div></div>
+      <div class="sub" style="margin:6px 0 0;font-size:12px">上面这条播放器与三张图<b>直接从成片 ${esc(DELMETA.file || 'EP2_正片_1080_v1.mp4')} 按终轴窗裁出</b>（${(d.film_end_sec - d.film_start_sec).toFixed(3)}s），不是候选片——你看到的就是成片里的样子。</div>
+      ${warn}
+      <div style="margin:6px 0;font-size:12px;line-height:1.8">
+        <div>母本（KS）：<code>${esc(d.master_ks)}</code></div>
+        <div>母本 H.264 流 md5：<code>${esc(d.master_hash_h264)}</code> · 坐实：${esc(d.lineage_gate || '')}</div>
+        <div>在片 run_tag：<code>${esc(d.in_film_run_tag)}</code>（${d.film_stage === 'refine' ? '二采档' : '一采档'}）· 该发验片 ${esc(String(d.film_qc_status || '—'))}${d.film_accepted_ranges ? ' · 值得入片区 ' + esc(String(d.film_accepted_ranges)) : ''}</div>
+        ${d.note ? '<div class="sub">为什么是这一发：' + esc(d.note) + '</div>' : ''}
+      </div>
+      ${ap || onStage ? `<details class="b"><summary>你的判定 vs 台面在版 vs 成片在用（三者可以都不同，这里逐条列）</summary>${ap}${onStage}</details>` : ''}
+      <details class="b"><summary>这一段跑过的所有发（${(d.takes || []).length}）·未采用的都在这里</summary>
+        <table class="data" style="font-size:12px"><tr><th>入片?</th><th>run_tag</th><th>档</th><th>验片</th><th>提交</th><th>为什么出局</th></tr>${takes}</table></details>
+    </details>`;
+  };
+  // 折叠视图偏好（UI-R6）：默认「只展待你审」=整体一屏能扫完，需要处理的自动摊开。存 localStorage，不自动刷新页面。
+  const FLSK = 'wb_segfold_ep' + ep;
+  // 交付总账一行（顶在段卡上方，不用点开就知道有几段要你处理）
+  const filmCounts = (() => {
+    const ks = Object.keys(DEL); if (!ks.length) return null;
+    const c = { ok: 0, soft: 0, gap: 0, out: 0 };
+    for (const k of ks) {
+      const d = DEL[k];
+      if (!d.in_film) c.out++;
+      else if (d.status === 'approved_take_not_in_film') c.gap++;
+      else if (d.status === 'in_film_as_approved') c.ok++;
+      else c.soft++;
+    }
+    return c;
+  })();
+  const filmSummary = filmCounts
+    ? `交付台账（成片 <code>${esc(DELMETA.file || '')}</code> · ${DELMETA.frames || 0} 帧 / ${DELMETA.seconds || 0}s）：`
+      + `<b style="color:#9ece6a">${filmCounts.ok}</b> 段在片=你点通过那一发 · `
+      + `<b style="color:#7aa2f7">${filmCounts.soft}</b> 段在片=你通过那一发的二采 · `
+      + `<b style="color:#f7768e">${filmCounts.gap}</b> 段你点通过的没进片（要看下） · `
+      + `<b style="color:var(--mut)">${filmCounts.out}</b> 段整段未用`
+    : '本集还没有交付台账（preview/ep' + ep + '/delivery.json 不存在，出片后由 shots/build_delivery_ledger.mjs 生成）';
+  // 成片与尾钩（UI-R10，10-28）：尾钩不是模型段（无 run_tag），段卡里放不下它，但它是要你耳朵判的内容
+  // ⇒ 必须有一块可见渲染面（播放器 + 三子窗 + 闸账），不能只留 delivery.json 里的字段。
+  const filmStrip = DELMETA.file
+    ? `<details class="b" style="margin:8px 0 10px" open><summary><b style="color:var(--fg);font-size:14px">成片与尾钩</b>
+        <span class="chip">当前 <code>${esc(DELMETA.file)}</code></span><span class="chip">${DELMETA.frames} 帧 / ${DELMETA.seconds}s</span>
+        <span class="chip" title="两端 md5 已对账">md5 <code>${esc(String(DELMETA.md5 || '').slice(0, 12))}…</code></span>
+        ${DELMETA.prev ? `<span class="chip" style="color:var(--mut)">上一版 ${esc(DELMETA.prev.file)}（${esc(DELMETA.prev.why_replaced || '')}）</span>` : ''}</summary>
+      <div class="sub" style="margin:6px 0">卡 ${DELMETA.card_frames || 0} 帧 + 正片 ${(DELMETA.frames || 0) - (DELMETA.card_frames || 0) - (DELMETA.hook_frames || 0)} 帧 + 尾钩 ${DELMETA.hook_frames || 0} 帧 · 逐段成片片在 <code>preview/ep${ep}/delivered/</code></div>
+      <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-top:6px">
+        <div style="width:520px;max-width:100%">
+          <div class="sub" style="margin:0 0 4px"><b style="color:var(--fg)">整片（成片在用那一版）</b></div>
+          <video class="vplayer" src="/${esc(DELMETA.file)}" controls preload="metadata"
+            style="width:100%;background:#000;border-radius:6px"></video>
+          <div class="sub" style="margin:4px 0"><a href="/${esc(DELMETA.file)}" target="_blank" rel="noopener">直接打开当前片文件</a></div>
+        </div>
+      </div>
+      ${DELHOOK ? `<div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">
+        <div style="width:520px;max-width:100%">
+          <div class="sub" style="margin:0 0 4px"><b style="color:var(--fg)">尾钩样片（成片最后 ${DELHOOK.frames || 0} 帧）</b></div>
+          <video class="vplayer" src="/preview/ep${ep}/delivered/HOOK.mp4" controls preload="metadata"
+            style="width:100%;background:#000;border-radius:6px"></video>
+        </div>
+        <div style="flex:1;min-width:280px">
+          <div class="sub" style="margin:0 0 4px"><b style="color:var(--fg)">尾钩 ${DELHOOK.frames} 帧 · 终轴 ${DELHOOK.film_start_frame}–${DELHOOK.film_end_frame}（${DELHOOK.film_start_sec}–${DELHOOK.film_end_sec}s）</b></div>
+          <div class="sub" style="margin:2px 0">${esc(DELHOOK.route)}</div>
+          <div class="sub" style="margin:2px 0">子窗：${esc(DELHOOK.windows)}</div>
+          <div class="sub" style="margin:2px 0">电平：${esc(DELHOOK.audio)}</div>
+          <div class="sub" style="margin:2px 0">闸：${esc(DELHOOK.gates)}</div>
+          <div class="sub" style="margin:2px 0;color:var(--warn)">${esc(DELHOOK.note)}</div>
+        </div></div>` : ''}
+      ${DELMETA.p15 ? `<div style="margin-top:12px;padding-top:8px;border-top:1px solid #232838">
+        <div class="sub" style="margin:0 0 4px"><b style="color:var(--fg)">P-15 背景层返修对拍（v4 → v5）</b> <span class="chip">${esc(DELMETA.p15.what)}</span></div>
+        <div class="sub" style="margin:2px 0">U-2：${esc(DELMETA.p15.u2)}</div>
+        <div class="sub" style="margin:2px 0">U-3：${esc(DELMETA.p15.u3)}</div>
+        <div class="sub" style="margin:2px 0">闸：${esc(DELMETA.p15.gate)}</div>
+        <div class="sub" style="margin:4px 0 0;color:var(--warn)">归眼：${esc(DELMETA.p15.ogle)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${(DELMETA.p15.ab_files || []).map(f => `<a href="/${esc(DELMETA.p15.ab_dir)}/${esc(f)}" target="_blank" rel="noopener"><img src="/${esc(DELMETA.p15.ab_dir)}/${esc(f)}" loading="lazy" style="width:260px;border-radius:4px;border:1px solid #2c3e55" title="${esc(f)}（左半=v4 右半=v5）"></a>`).join('')}</div>
+      </div>` : ''}
+      ${DELMETA.u24 ? `<div style="margin-top:12px;padding-top:8px;border-top:1px solid #232838">
+        <div class="sub" style="margin:0 0 4px"><b style="color:var(--fg)">U24 下集钩子卡（v5 → v6 · 盖在尾钩 H-black 同窗，帧账不变）</b> <span class="chip">${esc(DELMETA.u24.what)}</span></div>
+        <div class="sub" style="margin:2px 0"><b style="color:var(--fg)">文案（我代拟，等你判）</b>：${esc(DELMETA.u24.copy)}</div>
+        <div class="sub" style="margin:2px 0">样式：${esc(DELMETA.u24.style)}</div>
+        <div class="sub" style="margin:2px 0">闸：${esc(DELMETA.u24.gate)}</div>
+        <div class="sub" style="margin:2px 0">两把尺：${esc(DELMETA.u24.proof)}</div>
+        <div class="sub" style="margin:4px 0 0;color:var(--warn)">归眼：${esc(DELMETA.u24.ogle)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <a href="/qc_outside/u24_in_film_last.png" target="_blank" rel="noopener"><img src="/qc_outside/u24_in_film_last.png" loading="lazy" style="width:340px;border-radius:4px;border:1px solid #2c3e55" title="成片最后一帧（从 v6 mp4 解出，非中间 PNG）"></a>
+          <a href="/qc_outside/u24_card.png" target="_blank" rel="noopener"><img src="/qc_outside/u24_card.png" loading="lazy" style="width:340px;border-radius:4px;border:1px solid #2c3e55" title="字卡原图 make_card_u24.py 产物"></a>
+          <a href="/qc_outside/u24_crop2x.png" target="_blank" rel="noopener"><img src="/qc_outside/u24_crop2x.png" loading="lazy" style="width:340px;border-radius:4px;border:1px solid #2c3e55" title="裁 2× 逐字验"></a>
+        </div>
+      </div>` : ''}
+    </details>` : '';
+  const FMODES = ['all', 'none', 'queue', 'media', 'gap'];
+  if (FMODES.includes(fold)) { try { localStorage.setItem(FLSK, fold); } catch (e) { } }   // 深链 ?fold=all 也能定视图（可收藏、可被无头浏览器验）
+  const FMODE = (() => { const v = localStorage.getItem(FLSK); return FMODES.includes(v) ? v : 'queue'; })();
+  const segOpen = s => FMODE === 'all' ? true : FMODE === 'none' ? false : FMODE === 'media' ? hasMedia(s.key)
+    : FMODE === 'gap' ? gapSeg(s) : (inQueue(s.key) || gapSeg(s));   // 「只展待你审」里把判定与成片不一致的段也摊开：那是你要不要重做的账
+  const reviewBlock = s => {
+    const rows = STAGES.map(([stage, label]) => {
+      const m = ((PVM.segs || {})[s.key] || {})[stage];
+      const v = (VDEP[s.key] || {})[stage] || {};
+      const ac = v.agent_check || null;
+      if (!m) return `<div style="margin:6px 0;padding:6px 8px;border:1px dashed #2a2f37;border-radius:8px">
+        <b style="font-size:12.5px;color:var(--mut)">${label}</b> <span class="sub" style="margin:0">本机还没有这一档的片（拉片器 pull_verdict_media.mjs 跑过之后这里出播放器）</span></div>`;
+      const queued = !!ac && ac.status === 'passed';
+      const why = !ac ? '我还没验这一档'
+        : ac.status === 'failed' ? '我判了不过（毛病与改法见下面我的验片记录），这一段先不进你的审队列——由我改提示词重掷'
+          : ac.status === '验片中' ? '我正在逐帧验这一档'
+            : '';
+      return `<div style="margin:6px 0;padding:6px 8px;border:1px solid #2a2f37;border-radius:8px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b style="font-size:12.5px">${label}</b>${vBadge(queued ? (v.status || '待审') : '待审')}${v.cascade_from ? `<span class="vbadge badge" style="background:#2b2417;color:#e0af68;border:1px solid #e0af68" title="不是这一档自己的毛病：它承接的上游被你驳回，pin 的是作废素材">级联自 ${esc(v.cascade_from)}</span>` : ''}${acBadge(ac)}
+          <span class="sub" style="margin:0">${m.seconds}s · ${(m.bytes / 1e6).toFixed(1)}MB · run <code>${esc(m.run_tag || '')}</code>${idxPart(m)} · 拉回 ${esc((m.pulled_at || '').slice(0, 16).replace('T', ' '))}</span></div>
+        <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:6px">
+          <video class="vplayer" src="/${esc(m.file)}" controls preload="metadata" muted
+            style="width:520px;max-width:100%;background:#000;border-radius:6px"></video>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">${(m.thumbs || []).map((t, i) =>
+        `<a href="/${esc(m.file)}" target="_blank"><img src="/${esc(t)}" loading="lazy" style="height:58px;border-radius:4px;border:1px solid #2a2f37" title="第 ${i + 1} 张=10%/50%/90% 处"></a>`).join('')}</div>
+        </div>
+        ${queued ? `<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <textarea class="vnote" data-seg="${esc(s.key)}" data-stage="${stage}" rows="1" spellcheck="false"
+            placeholder="驳回时必填：第几秒、什么毛病、要改成什么"
+            style="flex:1 1 260px;min-height:32px;font-size:12.5px;background:#1a1e24;color:#e6e6e6;border:1px solid #2a2f37;border-radius:6px;padding:5px 7px">${esc(v.note || '')}</textarea>
+          <button class="gh vbtn" data-seg="${esc(s.key)}" data-stage="${stage}" data-run="${esc(m.run_tag || '')}" data-status="passed">通过</button>
+          <button class="gh vbtn" data-seg="${esc(s.key)}" data-stage="${stage}" data-run="${esc(m.run_tag || '')}" data-status="rejected" style="color:#f7768e">驳回</button>
+          <span class="sub vstat-${esc(s.key)}-${stage}" style="margin:0"></span></div>`
+        : `<div class="sub" style="margin:6px 0 0">这一段还没进你的审队列：${esc(why)}。验过才会出「通过 / 驳回」按钮（判定权始终在你）。</div>`}
+        ${ac ? `<div class="acnote"><b style="color:#8ec7ff">agent 验片记录</b>（不是判定）：${esc(ac.note)}
+          ${(ac.evidence || []).length ? `<div style="margin-top:4px">证据：${ac.evidence.map(x => `<code>${esc(x)}</code>`).join(' · ')}</div>` : ''}
+          <div class="sub" style="margin:4px 0 0;font-size:11px">@ ${esc(String(ac.at || '').slice(0, 19).replace('T', ' '))} · 验的是 run <code>${esc(ac.run_tag || '')}</code></div></div>` : ''}
+        ${v.at ? `<div class="sub" style="margin:4px 0 0;font-size:11px">你上一次判定 ${(v.status || '')} @ ${esc(String(v.at).slice(0, 19).replace('T', ' '))}</div>` : ''}
+      </div>`;
+    }).join('');
+    return `<details class="b" open><summary>验片台（一采 → 二采）·agent 先自验，验过的才进你的审队列；判定即写盘，二采提交闸读这份</summary>${rows}</details>`;
+  };
+
+  const t2s = t => { const m = String(t || '').match(/(\d+):(\d+)\.(\d+)/); return m ? (+m[1]) * 60 + (+m[2]) + (+m[3]) / 1000 : null; };
+  // 六段结构展示+行内编辑（10-26：键名=关键字保留英文；中文面逐行 textarea 可改即存盘=UI-R4 #129；英文只读，订正走 agent+闸13）
+  const SEC6 = ['subject_definitions', 'summary', 'retention_analysis', 'detailed_description', 'overall_soundscape', 'non_diegetic_music'];
+  const secBlock = s => {
+    const has = SEC6.some(k => ((s.sections || {})[k] || {}).cn);
+    if (!has) return '';
+    const body = SEC6.map(k => {
+      const v = (s.sections || {})[k] || {}; const cnL = v.cn || [], enL = v.en || [];
+      if (!cnL.length && !enL.length) return '';
+      const lines = cnL.map((t, i) => `<div style="display:flex;gap:6px;margin:3px 0;align-items:flex-start">
+        <span class="lnum" style="flex:0 0 auto;font-size:11px;color:var(--mut);padding-top:7px;width:44px">${k.slice(0, 4)}·${i + 1}</span>
+        <textarea class="cnline" data-seg="${esc(s.key)}" data-sec="${esc(k)}" data-idx="${i}" rows="2" spellcheck="false"
+          style="flex:1 1 auto;min-height:36px;font-size:13px;line-height:1.7;background:#1a1e24;color:#e6e6e6;border:1px solid #2a2f37;border-radius:6px;padding:6px 8px;resize:vertical">${t.replace(/</g, '&lt;')}</textarea></div>`).join('');
+      return `<div style="margin:8px 0"><b style="color:#7aa2f7">${k}</b><span class="sub" style="font-size:11px;margin-left:6px">中文面可改 · 行数固定（加/删行找 agent）</span>
+        ${lines}
+        <details class="b"><summary style="font-size:12px">英文载荷（提交用 · ${enL.length} 行，与中文行行对齐 · 只读）</summary>
+        <div style="font-size:12px;line-height:1.6;white-space:pre-wrap;color:var(--mut)">${enL.map(esc).join('\n')}</div></details></div>`;
+    }).join('');
+    return `<details class="b" open><summary>提示词·六段式（中文面=编辑入口，改完点"保存中文改动"写盘；英文由 agent 同步后过闸）</summary>${body}
+      <div style="margin:6px 0;display:flex;gap:8px;align-items:center">
+        <button class="gh segsave" data-seg="${esc(s.key)}">保存中文改动</button>
+        <span class="sub editstat-${esc(s.key)}" style="margin:0"></span></div></details>`;
+  };
+  const segCard = s => {
+    const frames = Math.round(s.dur * fps);
+    const contCls = /pin/.test(s.cont || '') ? 'line' : /nocont/.test(s.cont || '') ? 'card' : '';
+    // 承接标识（UI-R8）：以在版载荷为准，段表那串散文收进 title 不再占行（EP2 每条都是几百字，标题行被它撑爆）
+    const pin = pinOf(s.key), kids = downstreamOf(s.key);
+    const pinChip = pin
+      ? `<span class="chip line" style="color:#e0af68;border:1px solid #e0af68" title="在版载荷 continuityFromPrev=true · pin ${esc(pin)}（重叠 ${(CM[s.key] || {}).cont} 帧）·驳回 ${esc(pin)} 会把这段一起打回">↳承接 ${esc(pin)}</span>`
+      : (CM[s.key] ? '<span class="chip card" title="在版载荷 continuityFromPrev=false（本集装配按 --nocont 改成硬切）">硬切·不承接</span>' : '');
+    const kidChip = kids.length
+      ? `<span class="chip" style="color:#f7768e;border:1px dashed #f7768e" title="这几段 pin 了本段：本段驳回 ⇒ 它们一起级联打回">被 ${esc(kids.join('、'))} 承接</span>`
+      : '';
+    // 标题行自带规格与状态（libtv 的节点标题形态）：不展开也知道这一段走到哪一步
+    const pills = STAGES.map(([stage, label]) => {
+      const v = stageOf(s.key, stage), ac = v.agent_check, m = ((PVM.segs || {})[s.key] || {})[stage];
+      const st = !m ? '无片'
+        : !ac ? 'agent 未验'
+          : ac.status === 'passed' ? (v.status === 'passed' ? '你已通过' : v.status === 'rejected' ? '你已驳回' : '待你审')
+            : ac.status === 'failed' ? 'agent 判不过' : 'agent 验片中';
+      const col = st === '待你审' || st === 'agent 验片中' ? 'var(--warn)'
+        : st === '你已通过' ? '#9ece6a'
+          : st === '你已驳回' || st === 'agent 判不过' ? '#f7768e' : 'var(--mut)';
+      return `<span class="chip" style="color:${col};border:1px solid ${col};background:#15181b">${label.split(' ')[0]}·${st}</span>`;
+    }).join('');
+    const dlg = (s.dialogue || []).map(d => {
+      const a = t2s(d.at), e2 = t2s(d.ends);
+      const w = wordCount(d.cn);
+      const rate = a != null && e2 != null && e2 > a ? (w / (e2 - a)).toFixed(2) : '—';
+      return `<tr><td>${esc(d.id)}</td><td style="font-size:12px;color:var(--mut)">${esc(d.who)}</td>
+        <td class="u">${esc(d.cn)}<span class="chip" style="margin-left:6px">${w} 字</span></td>
+        <td><code>${esc(d.at)}→${esc(d.ends)}</code></td><td>${rate} 字/秒</td><td style="font-size:12px">${esc(d.audio_plan || '')}</td></tr>`;
+    }).join('');
+      const segRefGrid = sgm => {
+    const list = (sgm.refs || []).filter(rf => exists[rf.file]);
+    SEGLB[sgm.key] = list.map(rf => ({ file: rf.file, meta: `${rf.label} · ${rf.role}` }));
+    const thumbs = list.map(rf => { const i = list.indexOf(rf);
+      return `<figure style="max-width:230px" title="${esc(rf.label)} ${esc(rf.role)}">
+  <a href="/${esc(rf.file)}" target="_blank" onclick="return segLbOpen('${esc(sgm.key)}',${i},event)"><img src="${TH(rf.file)}"${THB} loading="lazy" alt="${esc(rf.file)}"></a>
+  <figcaption><b>${esc(rf.label)}</b> ${esc(rf.role)}</figcaption></figure>`; }).join('');
+    const miss = (sgm.refs || []).filter(rf => !exists[rf.file]).map(rf => `<div class="sub" style="margin:2px 0"><span class="badtag">未在盘·占位</span> ${esc(rf.label)} ${esc(rf.file)} —— ${esc(rf.role)}</div>`).join('');
+    return thumbs || miss ? `<details class="b" open><summary>参考图（${(sgm.refs || []).length}）·缩略图，点击放大</summary><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${thumbs}</div>${miss}</details>` : '';
+  };
+    return `<details class="asset segfold${inQueue(s.key) ? ' queue' : ''}${gapSeg(s) ? ' gapseg' : ''}" id="${esc(s.key)}" data-scene="${esc(s.scene)}" data-queue="${inQueue(s.key) ? 1 : 0}" data-media="${hasMedia(s.key) ? 1 : 0}" data-gap="${gapSeg(s) ? 1 : 0}"${segOpen(s) ? ' open' : ''}>
+  <summary><span class="tag scene">SEG ${s.no}</span> ${esc(s.key)} ${esc(s.cn_title)}
+    <span class="chip ${contCls}" title="承接账（段表原文）">${esc(String(s.cont || 'none').split(/[（(]/)[0].trim())}</span>${pinChip}${kidChip}
+    <span class="chip">${esc(s.scene)}</span><span class="chip">${s.dur}s ≈ ${frames} 帧</span>
+    ${s.kind && s.kind !== 'h3' ? `<span class="chip card">${esc(s.kind)}</span>` : ''}
+    ${filmChip(s.key)}${pills}
+    <span class="badge ${Object.keys(s.sections || {}).length ? 'lock' : 'wait'}">${Object.keys(s.sections || {}).length ? '提示词已填' : 'S3 待填'}</span></summary>
+  <div class="segbody">
+  <div class="sub" style="margin:2px 0 6px">镜：${(s.shots || []).map(x => `<a href="#shot-${esc(x)}" style="font-size:12px">${esc(x)}</a>`).join(' · ')}${(s.neg || []).length ? ' ｜ 负向键（只作账，不进模型）：' + esc((s.neg || []).join('、')) : ''}</div>
+  ${deliverBlock(s)}
+  ${reviewBlock(s)}
+  <div class="quote"><em>导演</em>${esc(s.director)}</div>
+  <div class="quote"><em>节奏</em>${esc(s.rhythm)}</div>
+  ${secBlock(s)}
+  ${(s.anchors || []).length ? `<div style="margin:4px 0">${s.anchors.map(x => `<span class="chip t">锚点·${esc(x)}</span>`).join('')}</div>` : ''}
+  ${segRefGrid(s)}
+  ${dlg ? `<details class="b"><summary>台词（${(s.dialogue || []).length}）·语速账=字数÷时长，绿区 4–6.5</summary><table class="data"><tr><th>id</th><th>谁（含嗓子）</th><th>词</th><th>落点</th><th>语速</th><th>音色计划</th></tr>${dlg}</table></details>` : ''}
+  ${s.layers_note ? `<div class="quote" style="border-left-color:var(--warn)"><em>图层</em>${esc(s.layers_note)}</div>` : ''}
+  ${(s.risk || []).length ? `<details class="b"><summary>风险账（${s.risk.length}）</summary><ul style="margin:6px 0;padding-left:18px;font-size:12.5px;color:#c8ccd0">${s.risk.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+  ${(s.human || []).length ? `<details class="b"><summary>人工残留·归眼归耳（${s.human.length}）</summary><ul style="margin:6px 0;padding-left:18px;font-size:12.5px;color:var(--warn)">${s.human.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+  </div>
+</details>`;
+  };
+  const postCard = s => `<section class="asset" id="shot-${esc(s.key)}">
+  <h2><span class="tag prop">post 卡</span> ${esc(s.key)} ${esc(s.cn_title)}<span class="chip">${s.dur}s · 不经视频模型</span></h2>
+  <div class="quote"><em>导演</em>${esc(s.director)}</div>
+  ${(s.layers || []).map(l => `<div class="sub" style="margin:2px 0">图层 <code>${esc(l.file)}</code> @ ${esc(l.at)} —— ${esc(l.note || '')}</div>`).join('')}
+  ${(s.human || []).length ? `<ul style="margin:4px 0;padding-left:18px;font-size:12.5px;color:var(--warn)">${s.human.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+</section>`;
+  // 镜头表：全部 16 镜按 no 排，段内镜带切点/跨度，post 卡指回卡组
+  const shotRows = (J.shots || []).slice().sort((a, b) => a.no - b.no).map(s => `<tr>
+    <td>${esc(s.key)}</td><td style="font-size:12px">${esc(s.scene)}</td><td class="u">${esc(s.cn_title)}</td>
+    <td>${s.kind === 'post' ? '<span class="chip card">post</span>' : '<span class="chip line">' + esc(s.seg || '') + '</span>'}</td>
+    <td>${s.kind === 'post' ? '—' : esc(s.cut_at || '')}</td><td>${s.kind === 'post' ? s.dur + 's' : (s.span ?? '—') + 's'}</td>
+    <td style="font-size:12px;color:var(--mut)">${esc((s.anchors || []).join('、'))}</td></tr>`).join('');
+  const sceneName = sc => { for (const e of EPS) { const a = (MAN[e] || {}).assets || {}; if (a[sc]?.cn) return a[sc].cn; } return ''; };
+  const byScene = {}; const sceneOrder = [];
+  J.segments.forEach(s => { if (!byScene[s.scene]) { byScene[s.scene] = []; sceneOrder.push(s.scene); } byScene[s.scene].push(s); });
+  const sceneBlock = sc => {
+    const list = byScene[sc];
+    const q = list.filter(s => inQueue(s.key)).length;
+    const p0 = list.filter(s => ((PVM.segs || {})[s.key] || {}).first_pass).length;
+    const cn = sceneName(sc);
+    return `<details class="scene" data-scene="${esc(sc)}"${FMODE !== 'none' && list.some(s => segOpen(s)) ? ' open' : ''}>
+      <summary>${esc(sc)}${cn ? ' · ' + esc(cn) : ''}<span class="chip">${list.length} 段</span><span class="chip">一采有片 ${p0}/${list.length}</span>${q ? `<span class="chip" style="color:var(--warn);border:1px solid var(--warn);background:#15181b">待你审 ${q}</span>` : ''}</summary>
+      <div class="scenebody">${list.map(segCard).join('')}</div>
+    </details>`;
+  };
+  const qAll = J.segments.filter(s => inQueue(s.key)).length;
+  const blocked = J.segments.filter(s => hasMedia(s.key) && !inQueue(s.key) && !STAGES.some(([st]) => ['passed'].includes(((stageOf(s.key, st) || {}).agent_check || {}).status))).length;
+  $('#view').innerHTML = `
+<div class="one">
+  <h2>《${esc(J.title)}》<span class="ep">${esc(J.ep)} 段表 · 验片台（S2 拆段产物）</span>
+    <span class="chip">${esc(J.canvas && J.canvas.first_pass || '')}</span><span class="chip">${esc(J.canvas && J.canvas.deliver || '')}</span><span class="chip">${fps} fps</span></h2>
+  <div class="facts">
+    <span>段 <b>${J.segments.length}</b></span><span>镜 <b>${(J.shots || []).length}</b>（h3 ${(J.shots || []).filter(x => x.kind !== 'post').length} + post ${(J.shots || []).filter(x => x.kind === 'post').length}）</span>
+    <span>声明时长 <b>${segSum}s</b> + post ${postSum}s ≈ ${Math.floor((segSum + postSum) / 60)}'${Math.round((segSum + postSum) % 60)}"</span>
+    <span>台词 <b>${dlgAll.length}</b> 句</span>
+    <span>提示词已填 <b>${J.segments.filter(s => Object.keys(s.sections || {}).length).length}</b>/${J.segments.length}</span>
+    <span><b style="color:var(--warn)">待你审 ${qAll}</b> 段（我验过了）</span>
+    <span>我这边还在验/退回 <b>${blocked}</b> 段</span>
+    ${STAGES.map(([stage, label]) => {
+      const c = { passed: 0, rejected: 0, wait: 0 };
+      J.segments.forEach(s => { const st = (VDEP[s.key] || {})[stage] || {}; if (st.status === 'passed') c.passed++; else if (st.status === 'rejected') c.rejected++; else c.wait++; });
+      return `<span>${esc(label.split(' ')[0])}判定 <b style="color:#9ece6a">过 ${c.passed}</b> / <b style="color:#f7768e">驳 ${c.rejected}</b> / <b>${c.wait}</b></span>`;
+    }).join('')}
+    <span>本机已拉回 <b>${Object.keys(PVM.segs || {}).length}</b> 段的片</span>
+  </div>
+  <div class="ctrl"><a href="/shots/EP${ep}.json" target="_blank" style="font-size:13px;color:var(--mut)">原始 JSON↗</a>
+    <a href="#/outline?ep=${ep}" style="font-size:13px">大纲（事实源）↗</a>
+    <span class="sub" style="margin:0">中文面行内编辑已可用（改完点段卡里"保存中文改动"，英文由我同步后过闸）；<code>node check.mjs --ep1=shots/EP${ep}.json --only=SEG-N</code> 是终闸。</span></div>
+</div>
+${notes.map(n => `<details class="b" style="margin-bottom:6px"><summary><b style="color:var(--fg)">${esc(n.t)}</b></summary><p style="white-space:pre-wrap">${esc(n.body)}</p></details>`).join('')}
+${gk.filter(([k]) => J.global[k]).map(([k, name]) => `<details class="b" style="margin-bottom:6px"><summary>global · ${esc(name)}</summary><p style="white-space:pre-wrap">${esc(J.global[k])}</p></details>`).join('')}
+<details class="b" style="margin:14px 0 6px"><summary><b style="color:var(--fg);font-size:15px">镜头表（${(J.shots || []).length} 镜全序）</b> · post 卡不进视频模型，默认收起</summary>
+<table class="data"><tr><th>镜</th><th>场</th><th>内容</th><th>段</th><th>切点</th><th>跨度</th><th>锚点</th></tr>${shotRows}</table></details>
+<div class="sec">提交段（${J.segments.length}）· 按场景分组<small>段=一次导演台任务 · 承接 pin/nocont 是设计意图，build_director 落载荷为准 · 标题行自带状态，点开才是验片台</small></div>
+<div class="foldbar">视图：
+  <button data-f="all">全展开</button><button data-f="none">全收起</button><button data-f="queue">只展待你审</button><button data-f="media">只展有片的</button><button data-f="gap">只展要你处理的</button>
+  <span class="sub">${filmSummary}</span></div>
+${filmStrip}
+<div class="foldbar" style="margin-top:-6px"><span class="sub">偏好记在本机浏览器；页面不自动刷新，我更新片后用顶栏「⟳ 手动刷新」</span></div>
+${sceneOrder.map(sceneBlock).join('')}
+<div class="sec">post 卡（${S_.length}）<small>整图成画卡/图层/外部音轨 · 剪辑层执行</small></div>
+${S_.map(postCard).join('')}
+<p class="sub">负向键在导演台链路不进模型（glossary._实测），要挡的东西一律写进正向对立面或走后期修补；段卡里"负向键"仅登记为账。</p>`;
+  const setFold = mode => {
+    try { localStorage.setItem(FLSK, mode); } catch (e) { }
+    document.querySelectorAll('#view details.segfold').forEach(d => {
+      d.open = mode === 'all' ? true : mode === 'none' ? false : mode === 'media' ? d.dataset.media === '1'
+        : mode === 'gap' ? d.dataset.gap === '1' : (d.dataset.queue === '1' || d.dataset.gap === '1');
+    });
+    document.querySelectorAll('#view details.scene').forEach(sc => {
+      sc.open = mode === 'none' ? false : [...sc.querySelectorAll('details.segfold')].some(x => x.open);
+    });
+    document.querySelectorAll('#view .foldbar button').forEach(b => b.classList.toggle('on', b.dataset.f === mode));
+  };
+  document.querySelectorAll('#view .foldbar button').forEach(b => b.onclick = () => setFold(b.dataset.f));
+  setFold(FMODE);
+  if (seg) { const t0 = document.getElementById(seg); if (t0 && t0.tagName === 'DETAILS') { t0.open = true; const sc = t0.closest('details.scene'); if (sc) sc.open = true; } }
+  if (seg) setTimeout(() => { const t = document.getElementById(seg); if (t) { t.scrollIntoView({ block: 'start' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); } }, 350);
+}
+
+// ———— 阶段条 S0–S8 ————
+function renderStages() {
+  const d = S.decisions;
+  const stat = (ep) => {
+    const man = MAN['ep' + ep] || { assets: {} }; const keys = Object.keys(man.assets);
+    const have = keys.filter(k => d.confirm && k in d.confirm).length;
+    const lock = keys.filter(k => d.locked && d.locked[k]).length;
+    return { n: keys.length, have, lock };
+  };
+  // 阶段条按当前路由的集号走（10-28 EP3 开工订正：原先整条写死 EP2，切集看不出状态）。
+  const cur = Number((location.hash.match(/[?&]ep=(\d+)/) || [])[1] || 2);
+  const OUT = (S.outline || {})['ep' + cur] || { exists: false, beats: 0 };
+  const sN = stat(cur);
+  const sg = (S.seg || {})['ep' + cur] || { exists: false, segs: 0, filled: 0, shots: 0 };
+  const runs = S.runs_brief || [];
+  const last = runs[runs.length - 1];
+  const stage = (name, badge, cls, hash) => `<span class="sg ${cls || ''}${hash ? ' link' : ''}"${hash ? ` data-h="${hash}" title="点击打开对应视图"` : ' title="该阶段还没有页面视图"'}><b>${name}</b> ${badge}</span>`;
+  $('#stages').innerHTML =
+    stage('S0 大纲', `EP${cur} ${OUT.exists ? (OUT.ver || 'v') + ' ✓ · ' + OUT.beats + ' 拍' : '待建'}`, OUT.exists ? 'done' : 'miss', 'outline?ep=' + cur) +
+    stage('S1 定妆', `EP${cur} ${sN.n ? sN.have + '/' + sN.n + '定' : '复用已锁 · 新增待建'}`,
+      sN.n && sN.have === sN.n ? 'done' : (sN.have ? '' : 'miss'), 'dossier?ep=' + cur) +
+    stage('S2 段表', sg.exists ? `EP${cur} ${sg.segs} 段 / ${sg.shots} 镜` : `EP${cur} 待建`, sg.exists ? 'done' : 'miss', 'segments?ep=' + cur) +
+    stage('S3 提示词', sg.exists ? `EP${cur} 已填 ${sg.filled}/${sg.segs} 段` : '—',
+      sg.exists && sg.segs && sg.filled === sg.segs ? 'done' : (sg.filled ? '' : 'miss'), 'segments?ep=' + cur) +
+    stage('S4 音色', Object.keys(S.voices || {}).length ? '有表' : '缺', '', 'voices') +
+    stage('S5 一采', `${runs.length} runs` + (last ? ' · 末:' + (last.run_tag || last.file || '?') : ''), '', 'runs') +
+    stage('S6 验片', last ? (last.qc_status || '待验') : '—', last && last.qc_status === 'passed' ? 'done' : '', 'runs') +
+    stage('S7 后期', 'EP1 完 · EP2 待') +
+    stage('S8 交付', 'EP1 v1 ✓', 'done') +
+    `<div id="bar"><span id="dot"></span><button class="gh" id="reload">⟳ 手动刷新</button></div>`;
+  $('#stages').querySelectorAll('.sg.link').forEach(el => el.onclick = () => { location.hash = '#/' + el.dataset.h; });
+  $('#reload').onclick = async () => { await loadState(); route(); toast('⟳ 已重新拉取磁盘状态'); };
+}
+
+// ———— 路由 ————
+async function route() {
+  const h = location.hash.slice(2) || 'dossier?ep=2';
+  const [pathPart, qs] = h.split('?');
+  const q = new URLSearchParams(qs || '');
+  document.querySelectorAll('#tree a.n').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + h));
+  renderStages();   // 阶段条跟着集号走（10-28 订正，EP3 起多集并存）
+  if (pathPart === 'dossier') renderDossier(Number(q.get('ep')) || 2);
+  else if (pathPart === 'runs') renderRuns();
+  else if (pathPart === 'story') renderStory();
+  else if (pathPart === 'voices') renderVoices();
+  else if (pathPart === 'outline') await renderOutline(Number(q.get('ep')) || 2);
+  else if (pathPart === 'segments') await renderSegments(Number(q.get('ep')) || 2, q.get('seg'), q.get('fold'));
+  else renderDossier(2);
+}
+
+// 旧标签页对账：盘上 HTML 的版本号 ≠ 本文档 → 自动重载一次（只在代码真更新时触发，不是周期刷新）。
+async function checkFresh() {
+  try {
+    const t = await (await fetch(B + '/?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = /const WB_VER = '([^']+)'/.exec(t);
+    if (m && m[1] !== WB_VER && !sessionStorage.getItem('wb_reloaded_' + m[1])) {
+      sessionStorage.setItem('wb_reloaded_' + m[1], '1');
+      location.reload();
+    }
+  } catch { /* 对账失败不拦启动 */ }
+}
+
+(async function init() {
+  await checkFresh();
+  try {
+    await loadState();
+    renderStages();
+    await route();
+  } catch (e) {
+    $('#view').innerHTML = '<div class="sub">载入失败：' + esc(e.message) + '<br>请用 <a href="http://127.0.0.1:43117/">http://127.0.0.1:43117/</a> 打开本页（需先 node shots/workbench_server.mjs）。</div>';
+  }
+  // 监听必须注册在 try 外：首屏 route() 抛错也不能把路由弄哑（10-26 事故：hash 变了视图不动且无声）；
+  // 切换视图渲染失败要 toast 报出来，不再静默停在旧视图。
+  addEventListener('hashchange', async () => { try { await route(); } catch (e) { toast('视图渲染失败：' + e.message, true); } });
+  // —— 验片台判定（#184）：通过/驳回即 POST /api/verdict 落 shots/verdicts.json；build_director 的二采闸读这份 ——
+  document.addEventListener('click', async ev => {
+    const btn = ev.target.closest && ev.target.closest('.vbtn');
+    if (!btn) return;
+    const { seg, stage, status, run: run_tag } = btn.dataset;
+    const box = btn.closest('div').parentElement;
+    const note = (box.querySelector('.vnote') || {}).value || '';
+    const stat = box.querySelector('.sub.vstat-' + CSS.escape(seg) + '-' + CSS.escape(stage)) || box.querySelector('[class*="vstat-"]');
+    const setStat = (t, ok) => { if (stat) { stat.textContent = t; stat.style.color = ok ? '#9ece6a' : '#f7768e'; } };
+    btn.disabled = true; setStat('写入中… ', true);
+    try {
+      const r = await fetch('/api/verdict', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ ep: CUREP, seg, stage, status, note: note.trim(), run_tag, at: new Date().toISOString() })
+      });
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      const bd = box.querySelector('.vbadge');
+      if (bd) bd.outerHTML = vBadgeHTML(status);
+      setStat(status === 'passed' ? '已通过 · 这一档可以进下一步' : '已驳回 · 意见已落盘，等 agent 改', true);
+      toast(seg + ' ' + (stage === 'first_pass' ? '一采' : '二采') + (status === 'passed' ? ' 通过（已写盘）' : ' 驳回（意见已写盘）'));
+      // 级联账（UI-R8，10-28 用户令）：承接本段的上游被驳回 ⇒ 下游一起打回，页面必须当场报出是哪几段、为什么
+      if (Array.isArray(j.cascaded) && j.cascaded.length)
+        toast('级联打回 ' + j.cascaded.length + ' 段：' + j.cascaded.join('、') + '（它们 pin 了 ' + seg + '，上游重做后这些必须跟着重做）', true);
+      // 折叠视图的标题行徽章是渲染期算的：判定变了就重画一次；他还有未保存的中文改动时不重画（防吞编辑），只提示。
+      const dirty = [...document.querySelectorAll('textarea.cnline')].some(ta => ta.value !== ta.defaultValue);
+      if (dirty) toast('段表有未保存的中文改动，暂不重画视图；保存后再点顶栏「⟳」即可同步折叠徽章', true);
+      else { const y = scrollY; await renderSegments(CUREP, null); scrollTo(0, y); }
+    } catch (e) { setStat('被拒：' + e.message, false); toast('判定被拒：' + e.message, true); }
+    finally { btn.disabled = false; }
+  });
+  // —— 段表中文行内编辑（#129）：保存按钮=只提交改过的行，行数固定；英文面不碰，闸13 会拦"英文没跟上" ——
+  document.addEventListener('click', async ev => {
+    const btn = ev.target.closest && ev.target.closest('.segsave');
+    if (!btn) return;
+    const key = btn.dataset.seg;
+    const stat = document.querySelector('.editstat-' + CSS.escape(key));
+    const setStat = (t, ok) => { if (stat) { stat.textContent = t; stat.style.color = ok ? '#9ece6a' : 'var(--bad, #f7768e)'; } };
+    const orig = new Map();
+    document.querySelectorAll('textarea.cnline[data-seg="' + key + '"]').forEach(ta => orig.set(ta, ta.defaultValue));
+    // 按整键全量提交保行数对齐：每行现值全覆盖，六键一起发
+    const full = {};
+    document.querySelectorAll('textarea.cnline[data-seg="' + key + '"]').forEach(ta => {
+      const sec = ta.dataset.sec; full[sec] = full[sec] || []; full[sec][+ta.dataset.idx] = ta.value.replace(/\r/g, '');
+    });
+    let diff = 0;
+    for (const ta of orig.keys()) if (ta.value !== orig.get(ta)) diff++;
+    if (!diff) { setStat('没有改动', true); return; }
+    btn.disabled = true; setStat('保存中… ');
+    try {
+      const r = await fetch('/api/segcn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+        body: JSON.stringify({ ep: CUREP, key, sections: full, at: new Date().toISOString() }) });
+      const j = await r.json();
+      if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      for (const ta of orig.keys()) { ta.defaultValue = ta.value; ta.style.borderColor = '#2a2f37'; }
+      setStat(`已写盘 ${j.changed} 行 · 英文未同步——发我一句"复跑 SEG 闸"即可（check --only=${key}）`, true);
+      toast(key + ' 中文改动已落盘（' + j.changed + ' 行）');
+    } catch (e) { setStat('保存被拒：' + e.message, false); toast('保存失败：' + e.message, true); }
+    finally { btn.disabled = false; }
+  });
+  document.addEventListener('input', ev => {
+    const ta = ev.target;
+    if (ta.classList && ta.classList.contains('cnline')) ta.style.borderColor = ta.value === ta.defaultValue ? '#2a2f37' : '#e0af68';
+  }, true);
+})();
+</script>
+</body></html>

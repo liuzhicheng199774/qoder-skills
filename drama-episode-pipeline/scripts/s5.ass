@@ -1,0 +1,20 @@
+; EP1 镜1–10 台词字幕 v5 —— 去底框：BorderStyle 4→1（描边+投影，不再画矩形底），
+; Shadow 4→2、BackColour &H96000000→&H7A000000（更透的软投影，保可读性但不是"底色"）。
+; 时间窗整体 -0.875s（v5 剪掉镜2穿帮手 7.125–8.0）：S1 7.675–9.775；S2 10.675–13.125。
+; 10-23 订正：libass 时间码只认两位小数（百分秒）,三位小数(如 7.675)会被静默解析错、
+; 字幕飘到别的窗口 => Dialogue 一律写两位;7.68/9.78/10.68/13.13 与设计窗差 ≤3ms,可忽略。
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1376
+PlayResY: 768
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: 台词,Microsoft YaHei,40,&H00F2F4F7,&H000000FF,&H00000000,&H7A000000,-1,0,0,0,100,100,1.5,0,1,2,2,2,60,60,58,134
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:07.68,0:00:09.78,台词,,0,0,0,,{\fad(120,120)}一鸣，你睡了吗？
+Dialogue: 0,0:00:10.68,0:00:13.13,台词,,0,0,0,,{\fad(120,120)}已定位，是缓存问题。
